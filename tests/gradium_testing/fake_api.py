@@ -17,6 +17,8 @@ from aiohttp import web
 
 Json = Any
 
+CLOSE_TIMEOUT_S = 0.2
+
 
 @dataclasses.dataclass
 class Recorded:
@@ -185,7 +187,9 @@ class FakeApi:
         script = self._scripts.get(recorded.path)
         if script is not None and request.headers.get("Upgrade"):
             self.handshakes.append(recorded)
-            ws = web.WebSocketResponse()
+            # A real server does not wait long for a client that ignores its
+            # close: it drops the connection.
+            ws = web.WebSocketResponse(timeout=CLOSE_TIMEOUT_S)
             await ws.prepare(request)
             task = asyncio.current_task()
             assert task is not None

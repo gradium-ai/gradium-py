@@ -737,10 +737,15 @@ name = "gradium-raw"
 source = { editable = "packages/gradium-raw" }
 dependencies = [
     { name = "aiohttp" },
+    { name = "multidict", version = "7.1.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
+    { name = "multidict", version = "7.3.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "aiohttp", specifier = ">=3.8.0" }]
+requires-dist = [
+    { name = "aiohttp", specifier = ">=3.8.0" },
+    { name = "multidict", specifier = ">=4.5" },
+]
 
 [[package]]
 name = "idna"

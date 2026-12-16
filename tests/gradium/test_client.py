@@ -44,6 +44,10 @@ def _candidate(ready: bool) -> dict:
         ("eu.api.gradium.ai/api", "https://eu.api.gradium.ai/api/"),
         ("localhost:8000/api", "http://localhost:8000/api/"),
         ("127.0.0.1:8000/api", "http://127.0.0.1:8000/api/"),
+        ("[::1]:8000/api", "http://[::1]:8000/api/"),
+        # Only this machine is spoken to in clear, not a host that merely
+        # starts like its name.
+        ("localize.example.com/api", "https://localize.example.com/api/"),
         ("ws://host/websocket", "ws://host/websocket/"),
     ],
 )

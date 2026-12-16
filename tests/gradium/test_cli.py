@@ -136,6 +136,25 @@ async def test_failure_is_reported_on_stderr_with_a_status(api: FakeApi):
     assert stderr == "gradium: error: Invalid voice (1008)\n"
 
 
+async def test_malformed_server_message_is_reported_without_a_traceback(
+    api: FakeApi,
+):
+    # A server that breaks the protocol is a failure like any other for
+    # someone at a terminal: one line on stderr and a status, no traceback.
+    async def no_request_id(socket: FakeSocket) -> None:
+        await socket.receive()
+        await socket.send({"type": "ready"})
+        await socket.receive()
+
+    api.websocket("speech/tts", no_request_id)
+
+    status, stdout, stderr = await _run(api, "tts", "Hello")
+
+    assert (status, stdout) == (1, b"")
+    assert stderr.startswith("gradium: error: ReadyResponse is missing")
+    assert "Traceback" not in stderr
+
+
 async def test_installed_command(api: FakeApi):
     # Installing the package must put a `gradium` command on the path:
     # this is what `uvx gradium` and `pip install gradium` users run.

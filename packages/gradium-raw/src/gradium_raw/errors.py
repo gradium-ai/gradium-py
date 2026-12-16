@@ -9,8 +9,45 @@ import json
 from typing import Any
 
 import aiohttp
+import multidict
 
 from .types import HttpStatus
+
+_PRINTABLE_REQUEST_HEADERS = frozenset(
+    {
+        "accept",
+        "accept-encoding",
+        "content-length",
+        "content-type",
+        "host",
+        "user-agent",
+        "x-api-source",
+    }
+)
+REDACTED = "<redacted>"
+
+
+def _without_credentials(info: aiohttp.RequestInfo) -> aiohttp.RequestInfo:
+    """The description of a request, with only the headers safe to print.
+
+    An error ends up in logs and in error trackers, `repr` included. The
+    request headers hold the API key, and whatever else the caller
+    authenticates with: every value but the well-known harmless ones is
+    blanked.
+    """
+    headers = multidict.CIMultiDict(
+        (
+            name,
+            value if name.lower() in _PRINTABLE_REQUEST_HEADERS else REDACTED,
+        )
+        for name, value in info.headers.items()
+    )
+    return type(info)(
+        info.url,
+        info.method,
+        multidict.CIMultiDictProxy(headers),
+        info.real_url,
+    )
 
 
 class GradiumRawError(Exception):
@@ -26,6 +63,7 @@ class ApiError(GradiumRawError, aiohttp.ClientResponseError):
             otherwise the HTTP reason phrase.
         body: The response body, as text.
         headers: The response headers.
+        request_info: The request, with its credentials blanked.
     """
 
     def __init__(
@@ -37,7 +75,7 @@ class ApiError(GradiumRawError, aiohttp.ClientResponseError):
         detail = self.detail
         aiohttp.ClientResponseError.__init__(
             self,
-            response.request_info,
+            _without_credentials(response.request_info),
             response.history,
             status=response.status,
             message=(

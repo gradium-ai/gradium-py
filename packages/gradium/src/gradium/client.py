@@ -74,13 +74,31 @@ CREDENTIAL_HEADERS = ("authorization", "x-api-key")
 def normalize_base_url(base_url: BaseUrl) -> BaseUrl:
     """Complete a base URL given without a scheme or a trailing slash.
 
-    A bare host gets `https://`, or `http://` when it is a local address.
+    A bare host gets `https://`, or `http://` when it is `localhost` or a
+    loopback address.
     """
     url = base_url if base_url.endswith("/") else f"{base_url}/"
     if "://" not in url:
-        local = url.startswith(("127.", "local", "[::1]"))
-        url = f"{'http' if local else 'https'}://{url}"
+        url = f"{'http' if _is_local(url) else 'https'}://{url}"
     return BaseUrl(url)
+
+
+def _is_local(url: str) -> bool:
+    """Whether a URL without a scheme names this machine.
+
+    The host is compared whole: `localize.example.com` is not local, and
+    must not have its API key sent in clear.
+    """
+    authority = url.split("/", 1)[0]
+    if authority.startswith("["):
+        host = authority[1:].split("]", 1)[0]
+    else:
+        host = authority.split(":", 1)[0]
+    return (
+        host in ("localhost", "::1")
+        or host.endswith(".localhost")
+        or host.startswith("127.")
+    )
 
 
 async def _audio_file(
@@ -233,7 +251,8 @@ class GradiumClient:
             ServerError: If the server refuses or fails the request.
             aiohttp.ClientError: If the connection fails.
         """
-        return await speech.collect_tts(await self.tts_stream(setup, text))
+        async with await self.tts_stream(setup, text) as stream:
+            return await speech.collect_tts(stream)
 
     def tts_realtime(
         self,
@@ -316,7 +335,8 @@ class GradiumClient:
             ServerError: If the server refuses or fails the request.
             aiohttp.ClientError: If the connection fails.
         """
-        return await speech.collect_stt(await self.stt_stream(setup, audio))
+        async with await self.stt_stream(setup, audio) as stream:
+            return await speech.collect_stt(stream)
 
     def stt_realtime(
         self,
@@ -378,7 +398,8 @@ class GradiumClient:
             ServerError: If the server refuses or fails the request.
             aiohttp.ClientError: If the connection fails.
         """
-        return await speech.collect_s2s(await self.s2s_stream(setup, audio))
+        async with await self.s2s_stream(setup, audio) as stream:
+            return await speech.collect_s2s(stream)
 
     def s2s_realtime(
         self,

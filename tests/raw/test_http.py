@@ -409,6 +409,19 @@ async def test_an_id_cannot_change_the_route(
     assert api.requests[0].query == {}
 
 
+@pytest.mark.parametrize("voice_id", ["", ".", ".."])
+async def test_an_id_that_a_url_cannot_carry_is_refused(
+    api: FakeApi, client: GradiumRawClient, voice_id: str
+):
+    # URLs give `.` and `..` a meaning, and an empty segment addresses the
+    # collection: such an id would turn `delete_voice` into a request on
+    # another endpoint. Nothing must be sent.
+    with pytest.raises(ValueError, match="cannot be used as an id"):
+        await client.delete_voice(VoiceId(voice_id))
+
+    assert api.requests == []
+
+
 @pytest.mark.parametrize(
     ("body", "detail"),
     [
@@ -433,6 +446,22 @@ async def test_refusal_carries_the_status_and_the_reason(
     assert error.value.detail == detail
     assert detail in str(error.value)
     assert isinstance(error.value, aiohttp.ClientResponseError)
+
+
+async def test_error_does_not_print_the_credentials(
+    api: FakeApi, client: GradiumRawClient
+):
+    # Errors are logged and sent to error trackers, often with `repr`. The
+    # API key travels in the request headers and must not follow.
+    api.reply("GET", "usages/credits", status=500, json={"detail": "boom"})
+
+    with pytest.raises(ApiError) as error:
+        await client.get_credits()
+
+    printed = f"{error.value!r} {error.value} {error.value.request_info}"
+    assert "gd_test_key" not in printed
+    assert error.value.request_info.headers["x-api-key"] == "<redacted>"
+    assert error.value.request_info.url.path == "/api/usages/credits"
 
 
 async def test_validation_errors_are_kept_whole(

@@ -21,6 +21,7 @@ from gradium import (
 from gradium.types import AudioFormat, ClientReqId, Seconds, StreamId, VoiceId
 from gradium_raw import stt
 from gradium_testing.fake_api import (
+    CLOSE_TIMEOUT_S,
     FakeApi,
     FakeSocket,
     pcm_base64,
@@ -216,6 +217,98 @@ async def test_error_in_the_middle_of_a_stream_is_raised(
             received.append(chunk)
 
     assert received == [b"\x01\x00"]
+
+
+async def test_slow_reader_still_gets_the_server_error(
+    api: FakeApi, client: GradiumClient
+):
+    # A caller that plays audio in real time reads slower than the server
+    # sends. When the server ends the request with an error and closes,
+    # the next piece of input fails to send: the caller must still get
+    # the audio that arrived and the server's reason, not a bare
+    # connection reset.
+    async def fail(socket: FakeSocket) -> None:
+        await socket.receive_until("setup")
+        await socket.send(
+            TTS_READY,
+            _audio([1], 0.0),
+            {"type": "error", "message": "quota exceeded", "code": 1008},
+        )
+        await socket.close(code=1008)
+
+    api.websocket("speech/tts", fail)
+
+    async def endless():
+        while True:
+            yield "word"
+            await asyncio.sleep(0.01)
+
+    stream = await client.tts_stream(SETUP, endless())
+    # Long enough for the server to give up on the close handshake and
+    # drop the connection, which makes the client's next send fail.
+    await asyncio.sleep(3 * CLOSE_TIMEOUT_S)
+    received = []
+
+    with pytest.raises(ServerError, match="quota exceeded"):
+        async for chunk in stream.iter_bytes():
+            received.append(chunk)
+
+    assert received == [b"\x01\x00"]
+
+
+@pytest.mark.parametrize("whole_input_sent", [True, False])
+async def test_clean_close_without_end_of_stream(
+    api: FakeApi, client: GradiumClient, whole_input_sent: bool
+):
+    # Some deployments close the socket normally without a final
+    # `end_of_stream`. Once the whole input is in, that is the end of the
+    # request. Before that, the output is cut short and returning it as a
+    # result would hide the truncation.
+    async def close_early(socket: FakeSocket) -> None:
+        await socket.receive_until("setup")
+        await socket.send(TTS_READY, _audio([1], 0.0))
+        if whole_input_sent:
+            await socket.receive_until("end_of_stream")
+        await socket.close(code=1000)
+
+    api.websocket("speech/tts", close_early)
+
+    async def endless():
+        while True:
+            yield "word"
+            await asyncio.sleep(0.01)
+
+    if whole_input_sent:
+        result = await client.tts(SETUP, "Hello")
+        assert result.raw_data == b"\x01\x00"
+    else:
+        with pytest.raises(ConnectionClosedError):
+            await asyncio.wait_for(client.tts(SETUP, endless()), timeout=5)
+
+
+async def test_failed_request_releases_its_connection(
+    api: FakeApi, client: GradiumClient
+):
+    # A buffered request that fails while reading must close its socket
+    # there and then, not when the garbage collector gets to it.
+    closed = asyncio.Event()
+
+    async def malformed(socket: FakeSocket) -> None:
+        await socket.receive_until("setup")
+        await socket.send(TTS_READY, {"type": "audio", "audio": None})
+        while await socket.receive() is not None:
+            pass
+        closed.set()
+
+    api.websocket("speech/tts", malformed)
+
+    with pytest.raises(TypeError) as error:
+        await client.tts(SETUP, "Hello")
+
+    # The error is still referenced, as it is in an `except` block or an
+    # error tracker: its traceback must not be what keeps the socket open.
+    await asyncio.wait_for(closed.wait(), timeout=5)
+    assert error.value is not None
 
 
 async def test_dropped_connection_is_an_error(

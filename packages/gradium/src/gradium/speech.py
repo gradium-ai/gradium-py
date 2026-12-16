@@ -12,7 +12,13 @@ the stream as an async context manager or call `aclose`.
 
 import dataclasses
 import json
-from collections.abc import AsyncIterable, AsyncIterator, Iterable, Mapping
+from collections.abc import (
+    AsyncGenerator,
+    AsyncIterable,
+    AsyncIterator,
+    Iterable,
+    Mapping,
+)
 from dataclasses import dataclass
 from typing import Any, TypeAlias
 
@@ -172,7 +178,7 @@ def _require_pcm(output_format: AudioFormat | None) -> None:
 
 async def tts_requests(
     setup: TTSSetup, text: TextInput
-) -> AsyncIterator[tts.Request]:
+) -> AsyncGenerator[tts.Request, None]:
     """The messages of a text-to-speech request, in order."""
     client_req_id = setup.client_req_id
     yield wire_setup(setup)
@@ -189,7 +195,7 @@ async def tts_requests(
 
 async def audio_requests(
     setup: "STTSetup | S2SSetup", audio: AudioStreamInput
-) -> AsyncIterator[Any]:
+) -> AsyncGenerator[Any, None]:
     """The messages of a request that takes audio, in order."""
     client_req_id = setup.client_req_id
     yield wire_setup(setup)

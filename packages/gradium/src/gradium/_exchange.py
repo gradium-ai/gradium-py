@@ -7,9 +7,11 @@ that the server can answer while it is still being fed.
 import asyncio
 import contextlib
 import logging
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator, AsyncIterator
 from contextlib import AbstractAsyncContextManager
 from typing import Any, Generic, TypeVar
+
+import aiohttp
 
 from gradium_raw import WebSocketStream
 from gradium_raw.messages import (
@@ -31,6 +33,9 @@ _LOG_LEVELS = {
     "warning": logging.WARNING,
     "error": logging.ERROR,
 }
+
+_CONNECTION_ERRORS = (aiohttp.ClientError, ConnectionError)
+"""What sending raises when the connection is gone."""
 
 ResponseT = TypeVar("ResponseT")
 ReadyT = TypeVar("ReadyT")
@@ -60,7 +65,9 @@ class Exchange(Generic[ResponseT]):
     ) -> None:
         self._stack = stack
         self._stream = stream
+        self._input_error: Exception | None = None
         self._send_error: Exception | None = None
+        self._input_sent = False
         self._sender: asyncio.Task[None] | None = None
         self._closed = False
 
@@ -70,7 +77,7 @@ class Exchange(Generic[ResponseT]):
         connection: AbstractAsyncContextManager[
             WebSocketStream[Any, ResponseT]
         ],
-        requests: AsyncIterator[Any],
+        requests: AsyncGenerator[Any, None],
     ) -> "Exchange[ResponseT]":
         """Connect and start sending `requests` in the background."""
         stack = contextlib.AsyncExitStack()
@@ -83,14 +90,30 @@ class Exchange(Generic[ResponseT]):
         exchange._sender = asyncio.create_task(exchange._pump(requests))
         return exchange
 
-    async def _pump(self, requests: AsyncIterator[Any]) -> None:
+    async def _pump(self, requests: AsyncGenerator[Any, None]) -> None:
+        """Send the input, and tell the reader how it went.
+
+        The reader is the one the caller awaits, so a failure here has to
+        reach it. Two cases, handled differently:
+
+        - The connection refuses a message. The server is the one that
+          closed, usually after an `error` message that is still waiting to
+          be read: leave the socket alone so that the reader gets to it.
+        - The input itself fails, e.g. the caller's generator raises. The
+          server would wait forever for the rest: close the socket to wake
+          the reader, which raises the failure.
+        """
         try:
-            async for request in requests:
-                await self._stream.send(request)
+            async with contextlib.aclosing(requests):
+                async for request in requests:
+                    try:
+                        await self._stream.send(request)
+                    except _CONNECTION_ERRORS as error:
+                        self._send_error = error
+                        return
+            self._input_sent = True
         except Exception as error:
-            # The reader is the one the caller awaits: hand it the error, and
-            # close the socket so that it stops waiting for the server.
-            self._send_error = error
+            self._input_error = error
             with contextlib.suppress(Exception):
                 await self._stream.close()
 
@@ -105,11 +128,11 @@ class Exchange(Generic[ResponseT]):
         while True:
             message = await self._stream.receive()
             if message is None:
-                if self._send_error is not None:
-                    raise self._send_error
+                if self._input_error is not None:
+                    raise self._input_error
                 raise ConnectionClosedError(
                     self._stream.close_code, self._stream.close_reason
-                )
+                ) from self._send_error
             if isinstance(message, ErrorResponse):
                 raise_server_error(message)
             if isinstance(message, LogResponse):
@@ -144,9 +167,11 @@ class Exchange(Generic[ResponseT]):
                 try:
                     message = await self._receive()
                 except ConnectionClosedError as closed:
-                    # A server that closes cleanly without `end_of_stream`
-                    # has said all it had to say.
-                    if closed.code == NORMAL_CLOSURE:
+                    # A server that took the whole input and closes cleanly
+                    # without `end_of_stream` has said all it had to say. If
+                    # it closes before the input is in, the output is cut
+                    # short, whatever the close code.
+                    if closed.code == NORMAL_CLOSURE and self._input_sent:
                         return
                     raise
                 if isinstance(message, EndOfStreamResponse):
@@ -160,7 +185,9 @@ class Exchange(Generic[ResponseT]):
         if self._closed:
             return
         self._closed = True
-        if self._sender is not None:
-            self._sender.cancel()
-            await asyncio.gather(self._sender, return_exceptions=True)
-        await self._stack.aclose()
+        try:
+            if self._sender is not None:
+                self._sender.cancel()
+                await asyncio.gather(self._sender, return_exceptions=True)
+        finally:
+            await self._stack.aclose()

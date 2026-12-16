@@ -89,7 +89,14 @@ def _form(request: Request) -> aiohttp.FormData:
 
 
 def _segment(value: str) -> str:
-    """A value as one path segment, so that an id can never change the route."""
+    """A value as one path segment, so that an id can never change the route.
+
+    Raises:
+        ValueError: If the value is empty, `.` or `..`. A URL cannot carry
+            these as a segment: they would address another endpoint.
+    """
+    if value in ("", ".", ".."):
+        raise ValueError(f"{value!r} cannot be used as an id in a URL")
     return urllib.parse.quote(value, safe="")
 
 
