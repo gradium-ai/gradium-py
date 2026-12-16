@@ -1,62 +1,61 @@
-API Reference
-=============
+``gradium`` Reference
+=====================
 
-This section contains the complete API reference for the Gradium Python client.
+The reference of the high-level package. The data structures of the API
+(setups, responses, ``schemas``, ``types``) belong to ``gradium-raw`` and are
+listed in :doc:`raw_api`: ``gradium`` re-exports them as ``gradium.schemas`` and
+``gradium.types``.
 
 GradiumClient
 -------------
 
 .. autoclass:: gradium.GradiumClient
    :members:
-   :undoc-members:
-   :show-inheritance:
+   :special-members: __init__
 
-Speech Module
--------------
+Speech Requests
+---------------
 
-The speech module provides Text-to-Speech (TTS) and Speech-to-Text (STT) functionality.
+Each kind of speech request comes in a buffered form (``tts``, ``stt``,
+``s2s``), a streamed form (``tts_stream``, ``stt_stream``, ``s2s_stream``)
+and a realtime form (``tts_realtime``, ``stt_realtime``, ``s2s_realtime``).
 
-TTSSetup
-~~~~~~~~
+Setups
+~~~~~~
 
-.. autoclass:: gradium.TTSSetup
-   :members:
-   :undoc-members:
-   :show-inheritance:
+The setups are the request dataclasses of ``gradium-raw``, under another name:
 
-STTSetup
-~~~~~~~~
+* ``gradium.TTSSetup`` is :class:`gradium_raw.tts.SetupRequest`
+* ``gradium.STTSetup`` is :class:`gradium_raw.stt.SetupRequest`
+* ``gradium.S2SSetup`` is :class:`gradium_raw.s2s.SetupRequest`
 
-.. autoclass:: gradium.STTSetup
-   :members:
-   :undoc-members:
-   :show-inheritance:
-
-Speech Functions
-~~~~~~~~~~~~~~~~
+Streams and Results
+~~~~~~~~~~~~~~~~~~~
 
 .. automodule:: gradium.speech
-   :members:
-   :undoc-members:
-   :show-inheritance:
-   :exclude-members: TTSSetup, STTSetup
+   :members: AudioChunk, TextWithTimestamps, TTSStream, TTSResult, STTStream, STTResult, S2SStream, S2SResult
+   :no-undoc-members:
 
-Voices Module
+Realtime Connections
+--------------------
+
+.. automodule:: gradium.realtime
+   :members: TTSRealtime, STTRealtime, S2SRealtime
+   :inherited-members:
+
+Audio Helpers
 -------------
 
-The voices module provides voice creation and management functionality.
+.. automodule:: gradium.audio
+   :members: pcm16_bytes, pcm16_array, pcm_array
+   :no-undoc-members:
 
-.. automodule:: gradium.voices
-   :members:
-   :undoc-members:
+Errors
+------
+
+.. automodule:: gradium.errors
+   :members: GradiumError, ServerError, ConnectionClosedError, ProtocolError
    :show-inheritance:
 
-Usages Module
--------------
-
-The usages module provides credit and usage tracking functionality.
-
-.. automodule:: gradium.usages
-   :members:
-   :undoc-members:
-   :show-inheritance:
+``gradium.ApiError`` and ``gradium.DecodeError`` are the errors of
+``gradium-raw``, see :doc:`raw_api`.

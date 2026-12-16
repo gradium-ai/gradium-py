@@ -3,11 +3,14 @@
 # For the full list of built-in configuration values, see the documentation:
 # https://www.sphinx-doc.org/en/master/usage/configuration.html
 
-import os
+import pathlib
 import sys
 
-# Add the project root to the path so we can import gradium
-sys.path.insert(0, os.path.abspath(".."))
+# Read the Docs only installs docs/requirements.txt, not the packages: autodoc
+# imports them straight from their source directories.
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+for source in ("packages/gradium-raw/src", "packages/gradium/src"):
+    sys.path.insert(0, str(ROOT / source))
 
 # -- Project information -----------------------------------------------------
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#project-information
@@ -16,7 +19,7 @@ project = "Gradium"
 copyright = "2025, Gradium AI"
 author = "Gradium AI"
 
-# The version info is extracted from the package
+# Both packages are released at the same version.
 from gradium.version import __version__
 
 version = __version__
@@ -68,7 +71,7 @@ myst_enable_extensions = [
 ]
 
 # Configure MyST to use H1 headings as document titles
-myst_heading_anchors = 2
+myst_heading_anchors = 3
 myst_title_to_header = False
 
 templates_path = ["_templates"]
@@ -100,11 +103,10 @@ html_theme_options = {
 
 # -- Options for autodoc -----------------------------------------------------
 
+# Each directive lists the members it documents: a `members` default would
+# override the list of a directive.
 autodoc_default_options = {
-    "members": True,
     "member-order": "bysource",
-    "special-members": "__init__",
-    "undoc-members": True,
     "exclude-members": "__weakref__",
 }
 

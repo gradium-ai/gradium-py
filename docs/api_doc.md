@@ -1,4 +1,4 @@
-# Gradium Python Client
+# Python Client Guide
 
 This documentation covers the Gradium API.
 
@@ -19,35 +19,50 @@ For issues, questions, or feature requests, please contact us at support@gradium
 pip install gradium
 ```
 
+This installs two packages: `gradium`, the client documented on this page, and
+`gradium-raw`, which `gradium` is built on. Install `gradium-raw` alone if you
+want a thin client that mirrors the HTTP and WebSocket API one to one, see
+[the raw client](raw_api.rst).
+
 ## Quick Start
 
 ```python
 import asyncio
-import gradium
+import pathlib
+
+from gradium import GradiumClient, TTSSetup
+from gradium.types import ApiKey, AudioFormat, VoiceId
+
 
 async def main():
-    client = gradium.client.GradiumClient(api_key="your-api-key")
+    client = GradiumClient(api_key=ApiKey("your-api-key"))
 
     result = await client.tts(
-        setup={"voice_id": "YTpq7expH9539ERJ", "output_format": "wav"},
-        text="Welcome to Gradium! Transform your text into natural-sounding speech in seconds."
+        TTSSetup(
+            voice_id=VoiceId("YTpq7expH9539ERJ"),
+            output_format=AudioFormat("wav"),
+        ),
+        "Welcome to Gradium! Transform your text into natural-sounding speech in seconds.",
     )
 
-    with open("welcome.wav", "wb") as f:
-        f.write(result.raw_data)
+    pathlib.Path("welcome.wav").write_bytes(result.raw_data)
+
 
 if __name__ == "__main__":
     asyncio.run(main())
 ```
+
+Every snippet below runs inside an `async` function, like `main` above.
 
 ## Creating a Client
 
 ### Using API Key Directly
 
 ```python
-import gradium
+from gradium import GradiumClient
+from gradium.types import ApiKey
 
-client = gradium.client.GradiumClient(api_key="gd_your_api_key_here")
+client = GradiumClient(api_key=ApiKey("gd_your_api_key_here"))
 ```
 
 ### Using Environment Variable
@@ -61,7 +76,76 @@ export GRADIUM_API_KEY=gd_your_api_key_here
 Then create the client without passing the API key:
 
 ```python
-client = gradium.client.GradiumClient()
+client = GradiumClient()
+```
+
+### Sharing a Connection Pool
+
+Without further ceremony, every call opens its own HTTP session and closes it
+when it is done. Use the client as an async context manager to share one
+session between calls:
+
+```python
+async with GradiumClient() as client:
+    voices = await client.voice_list()
+    credits = await client.credits()
+```
+
+### Self-Hosted Deployments
+
+Point the client at your deployment with `base_url`. If it authenticates
+requests differently from the Gradium cloud, pass your own `headers` instead
+of an API key, and `tts_route`, `stt_route` or `s2s_route` if the WebSocket
+endpoints live at other paths:
+
+```python
+from gradium.types import BaseUrl, HeaderName, HeaderValue, UrlPath
+
+client = GradiumClient(
+    base_url=BaseUrl("https://gradium.internal.example.com/api/"),
+    headers={HeaderName("Authorization"): HeaderValue("Bearer my-token")},
+    tts_route=UrlPath("v2/speech/tts"),
+)
+```
+
+### Types
+
+Settings and results are dataclasses. Their fields take the plain types you
+expect, with the scalars that mean something (an id, a format, a duration)
+wrapped in a `NewType` from `gradium.types`: `VoiceId`, `AudioFormat`,
+`LanguageCode`, `Seconds`, `Count` and so on. A plain string works at runtime,
+the wrapper is there so that your type checker catches an id passed where a
+language was expected. The fields you leave out of a setup are not sent.
+
+### Handling Errors
+
+Nothing is checked on your side before a request goes out: the server refuses
+what it does not accept, and the client turns that into an exception.
+
+- `gradium.ServerError` (a `RuntimeError`): the server ended a speech request
+  with an `error` message. `.message` has the reason, `.code` the WebSocket
+  close code, for instance 1008 for a refused API key.
+- `gradium.ApiError` (an `aiohttp.ClientResponseError`): an HTTP request, such
+  as a voice or credits call, got a 4xx or 5xx answer. `.status` is the HTTP
+  status, `.detail` the reason in the body, `.body` the whole body.
+- `gradium.ConnectionClosedError`: the connection dropped before the request
+  completed.
+- `aiohttp.ClientError`: the connection could not be established.
+
+```python
+import gradium
+
+try:
+    result = await client.tts(setup, "Hello!")
+except gradium.ServerError as error:
+    print(f"The server refused the request: {error.message} ({error.code})")
+except gradium.ConnectionClosedError:
+    print("The connection dropped, try again.")
+
+try:
+    voice = await client.voice_get(VoiceId("unknown"))
+except gradium.ApiError as error:
+    print(f"HTTP {error.status}: {error.detail}")
 ```
 
 ## Text-to-Speech (TTS)
@@ -69,16 +153,16 @@ client = gradium.client.GradiumClient()
 ### Basic Usage
 
 ```python
-import gradium
+from gradium import TTSSetup
+from gradium.types import AudioFormat, ModelName, VoiceId
 
-client = gradium.client.GradiumClient()
 result = await client.tts(
-    setup={
-        "model_name": "default", 
-        "voice_id": "YTpq7expH9539ERJ",
-        "output_format": "wav"
-    },
-    text="Hello, world!"
+    TTSSetup(
+        model_name=ModelName("default"),
+        voice_id=VoiceId("YTpq7expH9539ERJ"),
+        output_format=AudioFormat("wav"),
+    ),
+    "Hello, world!",
 )
 
 with open("output.wav", "wb") as f:
@@ -92,8 +176,13 @@ print(f"Request ID: {result.request_id}")
 
 - **`model_name`**: The TTS model to use (default: `"default"`)
 - **`voice_id`**: The voice id of the voice to be used. The voice id can be found in the voice library section of this documentation or in the studio.
-- **`output_format`**: Audio format of the input data (supported: `"pcm"`,
+- **`output_format`**: Audio format of the output data (supported: `"pcm"`,
   `"wav"`, `"opus"`, ...)
+- **`json_config`**: Advanced model settings, see [Advanced Options](#advanced-options).
+- **`pronunciation_id`**: A pronunciation dictionary to apply, see [Pronunciation Dictionaries](#pronunciation-dictionaries).
+
+The setup also has `voice`, `voice_emb`, `close_ws_on_eos`, `client_req_id`,
+`retry_for_s` and `log_level` fields, which follow the API reference.
 
 When using `"pcm"` output format, the audio will adhere to the following
 specifications:
@@ -120,28 +209,47 @@ available as soon as they are generated.
 
 ```python
 stream = await client.tts_stream(
-    setup={
-        "model_name": "default",
-        "voice_id": "LFZvm12tW_z0xfGo",
-        "output_format": "pcm"
-    },
-    text="This is a longer text that will be streamed."
+    TTSSetup(
+        model_name=ModelName("default"),
+        voice_id=VoiceId("LFZvm12tW_z0xfGo"),
+        output_format=AudioFormat("pcm"),
+    ),
+    "This is a longer text that will be streamed.",
 )
 
 async for audio_chunk in stream.iter_bytes():
     print(f"Received {len(audio_chunk)} bytes")
 ```
 
+A stream owns a WebSocket. Reading it to the end closes it. To stop early,
+use the stream as an async context manager, or call `await stream.aclose()`.
+
+`iter_bytes()` gives the audio only. To also get the text and the other
+messages of the server, read `stream.iter_events()`: it yields an
+`AudioChunk` (with the decoded audio in `.audio`) for audio, and the response
+dataclass of the message for everything else.
+
+```python
+from gradium import AudioChunk, tts
+
+async with stream:
+    async for event in stream.iter_events():
+        if isinstance(event, AudioChunk):
+            print(f"{len(event.audio)} bytes at {event.start_s}s")
+        elif isinstance(event, tts.TextResponse):
+            print(f"Text: {event.text}")
+```
+
 ### Using Custom Voices
 
 ```python
 result = await client.tts(
-    setup={
-        "model_name": "default",
-        "voice_id": "YTpq7expH9539ERJ",
-        "output_format": "wav"
-    },
-    text="Hello with my custom voice!"
+    TTSSetup(
+        model_name=ModelName("default"),
+        voice_id=VoiceId("YTpq7expH9539ERJ"),
+        output_format=AudioFormat("wav"),
+    ),
+    "Hello with my custom voice!",
 )
 ```
 
@@ -149,15 +257,28 @@ result = await client.tts(
 
 ```python
 # WAV format
-result = await client.tts(setup={"voice_id": "YTpq7expH9539ERJ", "output_format": "wav"}, text="Hello")
+result = await client.tts(
+    TTSSetup(
+        voice_id=VoiceId("YTpq7expH9539ERJ"), output_format=AudioFormat("wav")
+    ),
+    "Hello",
+)
 
 # PCM format: the data is sampled at 48kHz, 16-bit signed integer, mono
-result = await client.tts(setup={"voice_id": "YTpq7expH9539ERJ", "output_format": "pcm"}, text="Hello")
+result = await client.tts(
+    TTSSetup(
+        voice_id=VoiceId("YTpq7expH9539ERJ"), output_format=AudioFormat("pcm")
+    ),
+    "Hello",
+)
 
 # Get numpy array from PCM
-pcm_array = result.pcm()
-pcm16_array = result.pcm16()
+pcm_array = result.pcm()  # float32 in [-1, 1)
+pcm16_array = result.pcm16()  # int16
 ```
+
+`pcm()` and `pcm16()` raise a `ValueError` when the request did not ask for a
+`pcm` output format.
 
 ### Flushing and Pauses
 
@@ -167,11 +288,11 @@ used to force the model to output the audio for all the text that has been
 input so far.
 
 ```python
-sample_text = "Hello, this is a test from the Gradium Text to Speech system. <flush> We are testing the flush."
-test_audio = await client.tts(
-    setup={'voice_id': 'YTpq7expH9539ERJ', 'output_format': 'wav'},
-    text=sample_text,
+setup = TTSSetup(
+    voice_id=VoiceId("YTpq7expH9539ERJ"), output_format=AudioFormat("wav")
 )
+sample_text = "Hello, this is a test from the Gradium Text to Speech system. <flush> We are testing the flush."
+test_audio = await client.tts(setup, sample_text)
 ```
 
 Pauses can be generated by inserting a "break time" tag as show below.
@@ -179,13 +300,9 @@ The brak time is specified in seconds and should be between 0.1 and 2.0s.
 The tag must be preceeded and followed by a space.
 
 ```python
-
 sample_text = 'Hello, this is a test from the Gradium Text to Speech system. <break time="1.5s" /> We are testing the pause.'
 
-test_audio = await client.tts(
-    setup={'voice_id': 'YTpq7expH9539ERJ', 'output_format': 'wav'},
-    text=sample_text,
-)
+test_audio = await client.tts(setup, sample_text)
 ```
 
 ### Text with Timestamps
@@ -193,14 +310,13 @@ test_audio = await client.tts(
 The model also returns word-level timestamps for the generated audio.
 
 ```python
-result = await client.tts(
-    setup={"voice_id": "YTpq7expH9539ERJ", "output_format": "wav"},
-    text="Hello, world!"
-)
+result = await client.tts(setup, "Hello, world!")
 
 for item in result.text_with_timestamps:
     print(f"{item.text}: {item.start_s:.2f}s - {item.stop_s:.2f}s")
 ```
+
+On a stream, `stream.text_with_timestamps` fills up while you read it.
 
 
 ### Async Generator Input
@@ -212,14 +328,21 @@ async def text_generator():
     yield "a streaming "
     yield "example."
 
+
 stream = await client.tts_stream(
-    setup={"voice_id": "YTpq7expH9539ERJ", "output_format": "pcm"},
-    text=text_generator()
+    TTSSetup(
+        voice_id=VoiceId("YTpq7expH9539ERJ"), output_format=AudioFormat("pcm")
+    ),
+    text_generator(),
 )
 
 async for chunk in stream.iter_bytes():
     pass
 ```
+
+The text can be any iterable of strings, sync or async, for instance the
+output of a language model. The server joins consecutive pieces with a space,
+so cut them on whitespace, never inside a word.
 
 ### Pronunciation Dictionaries
 
@@ -229,21 +352,51 @@ Pronunciation dictionaries allow you to customize how specific words or phrases 
 - Words with non-standard pronunciations in your use case
 
 
-The easiest way to create and manage pronunciation dictionaries is through the Gradium Studio, on the pronunciation page.
-Once you have created a dictionary and obtained its ID, you can use it in your TTS requests by passing the `pronunciation_id` parameter in the setup message, similar to the way we pass the voice_id:
+You can create and manage pronunciation dictionaries in the Gradium Studio, on the pronunciation page, or from Python:
 
 ```python
-import gradium
+from gradium.schemas import PronunciationRuleCreate
+from gradium.types import LanguageCode
 
-client = gradium.client.GradiumClient()
+dictionary = await client.pronunciation_create(
+    name="Brands",
+    language=LanguageCode("en"),
+    rules=[
+        PronunciationRuleCreate(original="Gradium", rewrite="Gray-dee-um"),
+        PronunciationRuleCreate(
+            original="API", rewrite="A P I", case_sensitive=True
+        ),
+    ],
+)
+print(dictionary.uid)
+
+dictionaries = await client.pronunciation_list(language=LanguageCode("en"))
+dictionary = await client.pronunciation_get(dictionary.uid)
+
+# `rules` replaces the whole list. Fields you leave out are kept.
+await client.pronunciation_update(
+    dictionary.uid,
+    rules=[PronunciationRuleCreate(original="Gradium", rewrite="Gray-dee-um")],
+)
+
+await client.pronunciation_delete(dictionary.uid)
+```
+
+Once you have a dictionary and its ID, use it in your TTS requests by passing
+the `pronunciation_id` field in the setup, the way you pass the `voice_id`:
+
+```python
+from gradium.types import PronunciationId
 
 result = await client.tts(
-    setup={
-        "voice_id": "YTpq7expH9539ERJ",
-        "output_format": "wav",
-        "pronunciation_id": "bb1ckYhNHCcIJjdK",  # Whatever your ID is.
-    },
-    text="The text you want to generate."
+    TTSSetup(
+        voice_id=VoiceId("YTpq7expH9539ERJ"),
+        output_format=AudioFormat("wav"),
+        pronunciation_id=PronunciationId(
+            "bb1ckYhNHCcIJjdK"
+        ),  # Whatever your ID is.
+    ),
+    "The text you want to generate.",
 )
 
 with open("output.wav", "wb") as f:
@@ -256,36 +409,45 @@ Multiplexing allows you to send multiple independent TTS requests over a single 
 
 When multiplexing is enabled, each message you send to the server must include a `client_req_id` field. The server will stamp all response messages (audio chunks, metadata, etc.) with the same `client_req_id`, allowing you to match responses to their corresponding requests.
 
-To enable multiplexing, include `close_ws_on_eos: False` in your setup message. This tells the server to keep the WebSocket connection open after completing individual requests.
+To enable multiplexing, set `close_ws_on_eos=False` in your setup. This tells the server to keep the WebSocket connection open after completing individual requests. Open the connection with `client.tts_realtime()`, which hands you the connection message by message, and send one setup per request.
 
 ```python
-setup = {
-    "voice_id": "RI2y7oBdsQJmkgFF",
-    "output_format": "wav",
-    "close_ws_on_eos": False  # Enable multiplexing
-}
+import asyncio
+import collections
+import dataclasses
+
+from gradium import AudioChunk
+from gradium.types import ClientReqId
+from gradium import tts
+
+setup = TTSSetup(
+    voice_id=VoiceId("RI2y7oBdsQJmkgFF"),
+    output_format=AudioFormat("wav"),
+    close_ws_on_eos=False,  # Enable multiplexing
+)
 texts = [
     "First request. Second part, last one.",
     "Second request. Second part, last one again.",
 ]
 
-client = gradium.client.GradiumClient(base_url=url, api_key=api_key)
-async with client.tts_realtime(send_setup_on_start=False) as stream:
-    
+async with client.tts_realtime(send_setup_on_start=False) as connection:
+
     async def send_loop():
         for idx, text in enumerate(texts):
-            stamp = {'client_req_id': f'req-{idx:02d}'}
-            await stream.send_setup(setup | stamp)
-            await stream.send_text(text, **stamp)
-            await stream.send_eos(**stamp)
-    
+            req = ClientReqId(f"req-{idx:02d}")
+            await connection.send_setup(
+                dataclasses.replace(setup, client_req_id=req)
+            )
+            await connection.send_text(text, req)
+            await connection.send_eos(req)
+
     async def recv_loop():
         audio = collections.defaultdict(list)
         num_eos = 0
-        async for msg in stream:
-            if msg["type"] == "audio":
-                audio[msg.get('client_req_id')].append(msg["audio"])
-            elif msg['type'] == 'end_of_stream':
+        async for msg in connection:
+            if isinstance(msg, AudioChunk):
+                audio[msg.client_req_id].append(msg.audio)
+            elif isinstance(msg, tts.EndOfStreamResponse):
                 num_eos += 1
                 if num_eos == len(texts):
                     break
@@ -295,11 +457,18 @@ async with client.tts_realtime(send_setup_on_start=False) as stream:
     audio = {k: b"".join(v) for k, v in audio.items()}
 ```
 
+The same connection works without multiplexing: leave `send_setup_on_start`
+at its default and `client.tts_realtime(setup)` sends the setup when you enter
+the block. Messages arrive as `AudioChunk` for audio, or as the response
+dataclass of the message (`tts.ReadyResponse`, `tts.TextResponse`,
+`tts.FlushedResponse`, `tts.EndOfStreamResponse`, ...), so tell them apart with
+`isinstance`. An `error` message from the server raises a `ServerError`.
+
 
 ## Advanced Options
 
 Some models support advanced options that can be passed using the `json_config`
-parameter. In the Python api, this parameter is passed as a dictionary mapping
+field. In the Python api, this field is a dictionary mapping
 string to values (either float or string).
 
 This parameter can be used to control:
@@ -317,13 +486,21 @@ speak slower (values between 0.1 and 4.0)
 sample_text = "Hello, this is a test from the Gradium Text to Speech system. We are testing the speed."
 
 slower_audio = await client.tts(
-    setup={'voice_id': 'YTpq7expH9539ERJ', 'output_format': 'wav', 'json_config':{'padding_bonus':2.0}},
-    text=sample_text,
+    TTSSetup(
+        voice_id=VoiceId("YTpq7expH9539ERJ"),
+        output_format=AudioFormat("wav"),
+        json_config={"padding_bonus": 2.0},
+    ),
+    sample_text,
 )
 
 faster_audio = await client.tts(
-    setup={'voice_id': 'YTpq7expH9539ERJ', 'output_format': 'wav', 'json_config':{'padding_bonus':-2.0}},
-    text=sample_text,
+    TTSSetup(
+        voice_id=VoiceId("YTpq7expH9539ERJ"),
+        output_format=AudioFormat("wav"),
+        json_config={"padding_bonus": -2.0},
+    ),
+    sample_text,
 )
 ```
 
@@ -333,9 +510,13 @@ generation, while higher values lead to more diverse outputs. Default value is
 0.7.
 
 ```python
-setup = {'voice_id': 'YTpq7expH9539ERJ', 'output_format': 'wav', 'json_config':{'temp':0.3}}
+setup = TTSSetup(
+    voice_id=VoiceId("YTpq7expH9539ERJ"),
+    output_format=AudioFormat("wav"),
+    json_config={"temp": 0.3},
+)
 
-audio = await client.tts(text=sample_text, setup=setup)
+audio = await client.tts(setup, sample_text)
 ```
 
 **Voice Similarity Control** The `cfg_coef` parameter can be used to control the
@@ -624,62 +805,82 @@ Jan | 1D38wv1wp-H7QcyM | de | de | Adult | Masculine | A balanced German adult v
 
 ## Custom Voices
 
-Create and manage your own custom voice clones. Custom voices are passed to TTS using the `voice_id` parameter (not `voice`).
+Create and manage your own custom voice clones. Custom voices are passed to TTS using the `voice_id` field (not `voice`).
 
 ### List All Custom Voices
 
 ```python
-import json
-import gradium
-
-all_custom_voices = await gradium.voices.get(client)
-print(json.dumps(all_custom_voices, indent=2))
+all_custom_voices = await client.voice_list()
+for voice in all_custom_voices:
+    print(voice.uid, voice.name)
 ```
+
+`voice_list()` returns the custom voices of your organization. Pass
+`include_catalog=True` to add the voices of the Gradium library, and `skip` and
+`limit` to page through the result.
 
 ### Get Specific Voice
 
 ```python
-import json
-
-voice = await gradium.voices.get(client, voice_uid="abc123def456")
-print(json.dumps(voice, indent=2))
+voice = await client.voice_get(VoiceId("abc123def456"))
+print(voice.name, voice.language)
 ```
 
 ### Create Custom Voice
 
 ```python
-import json
+from gradium.types import LanguageCode, Seconds
 
-voice = await gradium.voices.create(
-    client,
-    audio_file="my_voice_sample.wav",
-    language="en",
+voice = await client.voice_create(
+    "my_voice_sample.wav",
+    language=LanguageCode("en"),
     name="My Custom Voice",
     description="A voice created from my recording",
-    start_s=0.0,
+    start_s=Seconds(0.0),
 )
-print(json.dumps(voice, indent=2))
+print(voice.uid)
 ```
 
 `language` is required: the voice's ISO language code.
 
 ### Update Voice
 
+`voice_update` sends exactly what you give it. Leave a field out to keep it,
+pass `None` to clear it.
+
 ```python
-await gradium.voices.update(
-    client,
-    voice_uid="abc123def456",
+await client.voice_update(
+    VoiceId("abc123def456"),
     name="Updated Voice Name",
     description="Updated description",
-    start_s=1.5,
-    language="fr",
+    start_s=Seconds(1.5),
+    language=LanguageCode("fr"),
 )
+
+await client.voice_update(VoiceId("abc123def456"), description=None)
 ```
 
 ### Delete Voice
 
 ```python
-await gradium.voices.delete(client, voice_uid="abc123def456")
+await client.voice_delete(VoiceId("abc123def456"))
+```
+
+### Find Similar Voices
+
+Find the voices that sound closest to a recording, or to a voice you already
+have. Both return the matches closest first, each with its `similarity`.
+
+```python
+matches = await client.voice_match(
+    "speaker.wav", language=LanguageCode("en"), top_k=Count(3)
+)
+for match in matches:
+    print(match.voice.name, match.similarity)
+
+similar = await client.voice_similar(
+    VoiceId("abc123def456"), language=LanguageCode("en")
+)
 ```
 
 ## Voice Designer
@@ -691,39 +892,51 @@ short text, then promote the one you like to a permanent voice.
 ### Generate Drafts
 
 ```python
-drafts = await gradium.voices.generate(
-    client,
+from gradium.types import Count
+
+drafts = await client.voice_generate(
     "A deep, warm male voice with a slight British accent",
-    language="en",   # en | fr | es | pt | de
-    n_samples=4,     # 1 to 5, default 1
+    language=LanguageCode("en"),  # en | fr | es | pt | de
+    n_samples=Count(4),  # 1 to 5, default 1
 )
-print(drafts)
-# {"embeddings": [
-#   {"embedding_id": "vox_emb_x7Kp2mQ9aL4wRt8b", "ready": False, "expires_at": "2026-09-11T10:00:00Z"},
-#   ...
-# ]}
+for draft in drafts:
+    print(draft.embedding_id, draft.ready, draft.expires_at)
+# vox_emb_x7Kp2mQ9aL4wRt8b False 2026-09-11T10:00:00Z
+# ...
 ```
 
-Generation is billed per sample and returns a 402 error when the account does
-not have enough credits. Each draft is a `vox_emb_...` embedding computed
-asynchronously on the server, typically within seconds. Drafts expire unless
-promoted.
+Generation is billed per sample and fails with an `ApiError` whose `status` is
+402 when the account does not have enough credits. Each draft is a
+`vox_emb_...` embedding computed asynchronously on the server, typically
+within seconds. Drafts expire unless promoted.
 
-Poll a draft until it is ready:
+Check one draft with `voice_embedding_get`:
 
 ```python
-status = await gradium.voices.embedding_get(client, "vox_emb_x7Kp2mQ9aL4wRt8b")
-print(status["ready"])
+status = await client.voice_embedding_get(drafts[0].embedding_id)
+print(status.ready)
 ```
 
-Or let the client wait for all drafts with `wait=True`:
+Or let the client wait until all the drafts are ready:
 
 ```python
-drafts = await gradium.voices.generate(
-    client, "A soft, cheerful female voice", language="fr", n_samples=2,
-    wait=True, timeout=120.0,
+from gradium.types import Seconds
+
+drafts = await client.voice_generate(
+    "A soft, cheerful female voice",
+    language=LanguageCode("fr"),
+    n_samples=Count(2),
+)
+ready = await client.voice_embedding_wait(
+    [draft.embedding_id for draft in drafts],
+    timeout=Seconds(120.0),
+    poll_interval=Seconds(1.0),
 )
 ```
+
+`voice_embedding_wait` raises a `TimeoutError` if a draft is not ready in time.
+`voice_embedding_list()` lists the drafts of your organization and
+`voice_embedding_delete(embedding_id)` removes one.
 
 ### Preview a Draft
 
@@ -731,11 +944,12 @@ Render a short text with a draft embedding. The result is a `TTSResult`, as
 with `client.tts`, but only `raw_data` and `output_format` are filled in.
 
 ```python
-preview = await gradium.voices.tts(
-    client,
-    "vox_emb_x7Kp2mQ9aL4wRt8b",
+from gradium.types import EmbeddingId
+
+preview = await client.voice_tts(
+    EmbeddingId("vox_emb_x7Kp2mQ9aL4wRt8b"),
     "Hello! This is what my new voice sounds like.",
-    output_format="wav",   # wav | opus | pcm
+    output_format=AudioFormat("wav"),  # wav | opus | pcm
 )
 with open("preview.wav", "wb") as f:
     f.write(preview.raw_data)
@@ -748,13 +962,12 @@ missing, expired or not ready yet.
 ### Promote a Draft to a Voice
 
 ```python
-voice = await gradium.voices.from_embedding(
-    client,
-    "vox_emb_x7Kp2mQ9aL4wRt8b",
+voice = await client.voice_from_embedding(
+    EmbeddingId("vox_emb_x7Kp2mQ9aL4wRt8b"),
     name="Storyteller EN",
     description="Warm narrator voice",  # optional
 )
-print(voice["uid"])
+print(voice.uid)
 ```
 
 The new voice behaves like any other custom voice and never expires. Creating
@@ -762,9 +975,24 @@ it is free. A 409 error means the custom voices quota is reached, the draft is
 not usable (missing, not ready or not yours), or a voice was already created
 from it.
 
-The same functions are available as `client.voice_generate`,
-`client.voice_embedding_get`, `client.voice_tts` and
-`client.voice_from_embedding`.
+### Enhance and Localize
+
+Two more operations make drafts out of an existing voice (or another draft).
+They are handled like the drafts of `voice_generate`: wait for them, preview
+them and promote the one you like.
+
+```python
+# Cleaner version of a voice.
+enhanced = await client.voice_enhance(VoiceId("abc123def456"))
+
+# The same voice speaking another language, with an accent.
+accents = await client.voice_accents()  # {"fr": ["fr-FR", ...], ...}
+localized = await client.voice_localize(
+    VoiceId("abc123def456"),
+    target_language=LanguageCode("fr"),
+    accent=accents[LanguageCode("fr")][0],
+)
+```
 
 ## Credit Management
 
@@ -774,49 +1002,86 @@ One minute is approximately 750 characters, so 1h of TTS generation is approxima
 ### Get Credit Information
 
 ```python
-import json
-
-credits_info = await gradium.usages.get(client)
-print(json.dumps(credits_info, indent=2))
+credits_info = await client.credits()
+print(credits_info.remaining_credits, "of", credits_info.allocated_credits)
+print(credits_info.billing_period, credits_info.next_rollover_date)
 ```
+
+`client.usage_summary()` reports what the API key consumed: sessions, audio
+and text volumes, and credits.
 
 ## Speech-to-Text (STT)
 
 The Speech-to-Text model converts audio input into text transcriptions, supporting real-time streaming and a semantic VAD.
 
+### Transcribing a Recording
+
+`client.stt` takes the whole recording, as bytes in the input format or as an
+array of PCM samples, and returns the transcript once the server is done.
+
+```python
+import pathlib
+
+from gradium import STTSetup
+
+result = await client.stt(
+    STTSetup(
+        input_format=AudioFormat("wav"),
+        json_config={"language": "en"},
+    ),
+    pathlib.Path("speech.wav").read_bytes(),
+)
+
+print(result.text)
+for piece in result.text_with_timestamps:
+    print(f"{piece.start_s:.2f}s - {piece.stop_s:.2f}s: {piece.text}")
+```
+
 ### Basic Streaming Usage
 
 ```python
-import asyncio
-import gradium
+# `audio_data` is mono, 24 kHz audio as an int16 NumPy array, from a file or
+# a microphone.
 
-async def main():
-    client = gradium.client.GradiumClient(api_key="your-api-key")
+# Audio generator that yields audio chunks
+async def audio_generator(audio_data, chunk_size=1920):
+    for i in range(0, len(audio_data), chunk_size):
+        yield audio_data[i : i + chunk_size]
 
-    # Audio generator that yields audio chunks
-    async def audio_generator(audio_data, chunk_size=1920):
-        for i in range(0, len(audio_data), chunk_size):
-            yield audio_data[i : i + chunk_size]
 
-    # Create STT stream
-    stream = await client.stt_stream(
-        {"model_name": "default", "input_format": "pcm"},
-        audio_generator(audio_data),
-    )
+# Create STT stream
+stream = await client.stt_stream(
+    STTSetup(
+        model_name=ModelName("default"),
+        input_format=AudioFormat("pcm"),
+        json_config={"language": "en"},
+    ),
+    audio_generator(audio_data),
+)
 
-    # Process transcription results
-    async for message in stream.iter_text():
-        print(message)
-
-if __name__ == "__main__":
-    asyncio.run(main())
+# Process transcription results
+async for piece in stream.iter_text():
+    print(piece.start_s, piece.text)
 ```
+
+The audio can be a whole recording or an iterable (sync or async) of chunks,
+and each chunk is either bytes in the input format or a NumPy array of samples
+(`int16`, or floating point in [-1, 1]). The client sends it in the
+background while you read the transcript. An array that has more than one
+dimension, or that is neither `int16` nor floating point, is refused locally
+with an exception. Anything else is for the server to judge.
+
+`iter_text()` yields a piece of transcript as soon as it is recognized, so
+its `stop_s` is `None` at that point. The server announces the end of each
+piece a little later: `stream.text_with_timestamps` has it filled in by then,
+and so has the result of `client.stt`.
 
 ### Setup Parameters
 
 - **`model_name`**: The STT model to use (default: `"default"`)
 - **`input_format`**: Audio format of the input data (supported: `"pcm"`,
   `"wav"`, `"opus"`)
+- **`json_config`**: Advanced model settings, see [Advanced Options](#advanced-options-1).
 
 When using `"pcm"` input format, the audio must adhere to the following
 specifications:
@@ -840,25 +1105,51 @@ The STT stream returns different types of messages:
 - **VAD Messages** (`step`): Provide Voice Activity Detection information to determine
   when the speaker has finished speaking.
 
+`stream.iter_events()` yields all of them, as dataclasses of `gradium_raw.stt`:
+
 ```python
-# Text messages containing transcription results
-async for msg in stream._stream:
-    if msg.get("type") == "text":
-        print(f"Transcription: {msg}")
+from gradium import stt
+
+stream = await client.stt_stream(
+    STTSetup(input_format=AudioFormat("pcm"), json_config={"language": "en"}),
+    audio_generator(audio_data),
+)
+async for event in stream.iter_events():
+    # Text messages containing transcription results
+    if isinstance(event, stt.TextResponse):
+        print(f"Transcription: {event.text}")
 
     # VAD (Voice Activity Detection) messages
-    elif msg.get("type") == "step":
-        vad_info = msg.get("vad", {})
-        # Use msg["vad"][2]["inactivity_prob"] to detect turn completion
+    elif isinstance(event, stt.StepResponse):
+        # Use the third prediction to detect turn completion.
         # VAD steps occur every 80ms
-        inactivity_probability = msg["vad"][2].get("inactivity_prob")
+        inactivity_probability = event.vad[2].inactivity_prob
         print(f"Inactivity probability: {inactivity_probability}")
+```
+
+### Driving the Connection Yourself
+
+When audio comes from a live source and you want to flush the model or keep
+one connection open for the whole call, use `client.stt_realtime()`. You send
+audio with `send_audio`, end the request with `send_eos` and read the
+messages by iterating over the connection:
+
+```python
+async with client.stt_realtime(
+    STTSetup(input_format=AudioFormat("pcm"), json_config={"language": "en"})
+) as stt_connection:
+    await stt_connection.send_audio(audio_data[:1920])
+    await stt_connection.send_flush()  # transcribe what is buffered now
+    await stt_connection.send_eos()
+    async for event in stt_connection:
+        if isinstance(event, stt.TextResponse):
+            print(event.text)
 ```
 
 ### Advanced Options
 
 Some models support advanced options that can be passed using the `json_config`
-parameter. In the Python api, this parameter is passed as a dictionary mapping
+field. In the Python api, this field is a dictionary mapping
 string to values (either float or string).
 
 This parameter can be used to control:
@@ -879,3 +1170,53 @@ If multiple languages are expected, this can be set to the main language.
 is generated. Higher delays allow the model to gather more context before
 generating text, which can improve quality at the cost of latency.
 The allowed values are `7, 8, 10, 12, 14, 16, 20, 24, 36, 48`.
+
+```python
+setup = STTSetup(
+    input_format=AudioFormat("pcm"),
+    json_config={"language": "fr", "temp": 0.2, "delay_in_frames": 12},
+)
+```
+
+## Speech-to-Speech (S2S)
+
+`client.s2s` and `client.s2s_stream` take audio in and give speech out, with
+the text that was spoken. They work like their text-to-speech and
+speech-to-text counterparts.
+
+```python
+from gradium import S2SSetup
+
+result = await client.s2s(
+    S2SSetup(
+        voice_id=VoiceId("YTpq7expH9539ERJ"),
+        input_format=AudioFormat("wav"),
+        output_format=AudioFormat("wav"),
+        json_config={"target_language": "en"},
+    ),
+    pathlib.Path("bonjour.wav").read_bytes(),
+)
+print(result.text)
+pathlib.Path("hello.wav").write_bytes(result.raw_data)
+```
+
+## Watermark Verification
+
+Check whether a recording was generated by Gradium:
+
+```python
+verdict = await client.watermark_verify("suspicious.wav")
+print(verdict.generated_by_gradium, verdict.confidence)
+```
+
+## Other Endpoints
+
+`GradiumClient` wraps the endpoints most applications use. The others are on
+`client.raw`, a [`GradiumRawClient`](raw_api.rst) with one method per endpoint.
+For instance, to hand a short-lived token to a browser so that it can open a
+WebSocket without your API key:
+
+```python
+token = await client.raw.generate_temp_token()
+print(token.token, token.expires_at)
+```

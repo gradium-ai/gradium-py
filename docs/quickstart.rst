@@ -1,12 +1,11 @@
-Quick Start Guide
-=================
+Quick Start
+===========
 
-This guide will help you get started with the Gradium Python client.
+Install the package, get an API key, and run one request of each kind. Every
+snippet runs inside an ``async`` function, as in the first one.
 
 Installation
 ------------
-
-Install the package using pip:
 
 .. code-block:: bash
 
@@ -15,149 +14,164 @@ Install the package using pip:
 Getting Your API Key
 --------------------
 
-To use the Gradium API, you'll need an API key. You can obtain one by signing up at `gradium.ai <https://gradium.ai>`_.
+Create an API key at `gradium.ai <https://gradium.ai>`_ and export it. The
+client reads it from ``GRADIUM_API_KEY`` when you do not pass ``api_key``:
 
-Basic Usage
------------
+.. code-block:: bash
+
+   export GRADIUM_API_KEY=gd_...
 
 Text-to-Speech
-~~~~~~~~~~~~~~
+--------------
 
-Convert text to speech with the TTS API:
+``client.tts`` returns once the whole audio is synthesized:
 
 .. code-block:: python
 
-   from gradium import GradiumClient, TTSSetup
    import asyncio
+   import pathlib
+
+   from gradium import GradiumClient, TTSSetup
+   from gradium.types import AudioFormat, VoiceId
+
 
    async def text_to_speech():
-       client = GradiumClient(api_key="gsk_...")
-
+       client = GradiumClient()
        result = await client.tts(
-           setup=TTSSetup(voice="default"),
-           text="Hello, this is a test of the Gradium TTS API."
+           TTSSetup(
+               voice_id=VoiceId("YTpq7expH9539ERJ"),
+               output_format=AudioFormat("wav"),
+           ),
+           "Hello, this is a test of the Gradium TTS API.",
        )
+       pathlib.Path("output.wav").write_bytes(result.raw_data)
 
-       # Save the audio to a file
-       with open("output.wav", "wb") as f:
-           f.write(result)
 
    asyncio.run(text_to_speech())
 
-TTS Streaming
-~~~~~~~~~~~~~
+The ``voice_id`` is a voice of the library (see :doc:`api_doc`) or one of
+your own.
 
-For real-time streaming of audio:
+TTS Streaming
+-------------
+
+``client.tts_stream`` hands over the audio as it is generated, so playback can
+start before the end of the text:
 
 .. code-block:: python
-
-   from gradium import GradiumClient, TTSSetup
-   import asyncio
 
    async def stream_tts():
-       client = GradiumClient(api_key="gsk_...")
-
-       async with client.tts_stream(
-           setup=TTSSetup(voice="default"),
-           text="This is streaming text-to-speech."
-       ) as stream:
-           async for chunk in stream:
-               # Process audio chunk
-               print(f"Received {len(chunk)} bytes")
-
-   asyncio.run(stream_tts())
+       client = GradiumClient()
+       stream = await client.tts_stream(
+           TTSSetup(
+               voice_id=VoiceId("YTpq7expH9539ERJ"),
+               output_format=AudioFormat("pcm"),
+           ),
+           "This is streaming text-to-speech.",
+       )
+       async for chunk in stream.iter_bytes():
+           print(f"Received {len(chunk)} bytes")
 
 Speech-to-Text
-~~~~~~~~~~~~~~
+--------------
 
-Transcribe audio to text:
+``client.stt`` takes a recording and returns the transcript:
 
 .. code-block:: python
 
-   from gradium import GradiumClient, STTSetup
-   import asyncio
+   from gradium import STTSetup
+
 
    async def speech_to_text():
-       client = GradiumClient(api_key="gsk_...")
-
-       with open("audio.wav", "rb") as f:
-           audio_data = f.read()
-
+       client = GradiumClient()
        result = await client.stt(
-           setup=STTSetup(),
-           audio=audio_data
+           STTSetup(
+               input_format=AudioFormat("wav"),
+               json_config={"language": "en"},  # or "any" to detect it
+           ),
+           pathlib.Path("audio.wav").read_bytes(),
        )
-
-       print(f"Transcription: {result}")
-
-   asyncio.run(speech_to_text())
+       print(result.text)
+       for piece in result.text_with_timestamps:
+           print(f"{piece.start_s:.2f}s: {piece.text}")
 
 STT Streaming
-~~~~~~~~~~~~~
+-------------
 
-Stream audio for real-time transcription:
+``client.stt_stream`` sends the audio while you read the transcript. The audio
+can be an async iterable of chunks, from a microphone for instance:
 
 .. code-block:: python
-
-   from gradium import GradiumClient, STTSetup
-   import asyncio
 
    async def stream_stt():
-       client = GradiumClient(api_key="gsk_...")
-
-       async with client.stt_stream(setup=STTSetup()) as stream:
-           # Send audio chunks
-           with open("audio.wav", "rb") as f:
-               while chunk := f.read(4096):
-                   await stream.write(chunk)
-
-           # Get transcription results
-           async for result in stream:
-               print(f"Transcription: {result}")
-
-   asyncio.run(stream_stt())
+       client = GradiumClient()
+       audio = pathlib.Path("audio.wav").read_bytes()
+       stream = await client.stt_stream(
+           STTSetup(
+               input_format=AudioFormat("wav"),
+               json_config={"language": "en"},
+           ),
+           audio,
+       )
+       async for piece in stream.iter_text():
+           print(f"[{piece.start_s:.2f}s] {piece.text}")
 
 Managing Voices
-~~~~~~~~~~~~~~~
-
-List available voices:
+---------------
 
 .. code-block:: python
-
-   from gradium import GradiumClient
-   import asyncio
 
    async def list_voices():
-       client = GradiumClient(api_key="gsk_...")
-       voices = await client.voices.list()
+       client = GradiumClient()
+       for voice in await client.voice_list(include_catalog=True):
+           print(voice.uid, voice.name)
 
-       for voice in voices:
-           print(f"Voice: {voice.name}")
-
-   asyncio.run(list_voices())
-
-Checking Usage
-~~~~~~~~~~~~~~
-
-Monitor your API usage:
+Checking Credits
+----------------
 
 .. code-block:: python
 
-   from gradium import GradiumClient
-   import asyncio
+   async def check_credits():
+       client = GradiumClient()
+       credits = await client.credits()
+       print(f"Credits remaining: {credits.remaining_credits}")
 
-   async def check_usage():
-       client = GradiumClient(api_key="gsk_...")
-       usage = await client.usages.get()
+Handling Errors
+---------------
 
-       print(f"Credits used: {usage.credits_used}")
-       print(f"Credits remaining: {usage.credits_remaining}")
+A server that refuses a speech request raises ``gradium.ServerError``, an HTTP
+call it refuses raises ``gradium.ApiError``:
 
-   asyncio.run(check_usage())
+.. code-block:: python
+
+   import gradium
+
+
+   async def handle_errors():
+       client = GradiumClient()
+       try:
+           await client.credits()
+       except gradium.ApiError as error:
+           print(f"HTTP {error.status}: {error.detail}")
+
+From the Command Line
+---------------------
+
+The package installs a ``gradium`` command:
+
+.. code-block:: bash
+
+   gradium tts "Hello world" -o hello.wav
+   gradium stt hello.wav --language en
 
 Next Steps
 ----------
 
-* Check out the :doc:`api` for detailed API reference
-* Visit the `GitHub repository <https://github.com/gradium/gradium-py>`_ for examples
-* Try the `Google Colab notebooks <https://github.com/gradium-ai/gradium-py/tree/main/notebooks>`_
+* :doc:`api_doc` covers every feature: voices, pronunciation dictionaries,
+  multiplexing, the voice designer, advanced options.
+* :doc:`api` is the reference of the ``gradium`` package, :doc:`raw_api` the
+  one of ``gradium-raw``.
+* The `examples <https://github.com/gradium-ai/gradium-py/tree/main/examples>`_
+  and the `Google Colab notebook
+  <https://github.com/gradium-ai/gradium-py/tree/main/notebooks>`_ run against
+  the live API.

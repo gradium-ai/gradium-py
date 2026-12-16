@@ -1,70 +1,79 @@
-"""Example script for the Speech-to-Text API."""
+"""Speech-to-text: transcript and voice activity of an audio file.
+
+    uv run --with sphn examples/stt_streaming.py --audio speech.mp3 --language en
+
+The file is resampled to 24 kHz mono and sent in chunks of 80 ms, the way a
+microphone would feed it. The API key is read from `GRADIUM_API_KEY` unless
+`--api-key` is given.
+"""
 
 import argparse
 import asyncio
-import numpy as np
-import sphn
+from typing import Any
 
-from gradium import client as gradium_client
+import sphn  # ty: ignore[import-not-found]
+
+from gradium import GradiumClient, STTSetup, stt
+from gradium.types import ApiKey, AudioFormat, BaseUrl, ModelName
+
+SAMPLE_RATE = 24000
+"""Sample rate of the `pcm` input format."""
+
+VAD_STEPS_SHOWN = 10
 
 
-async def main():
-    parser = argparse.ArgumentParser(description="Test STT WebSocket API")
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Transcribe an audio file")
+    parser.add_argument("--url", default="https://api.gradium.ai/api")
     parser.add_argument(
-        "--url",
-        default="https://api.gradium.ai/api",
+        "--api-key", help="API key (defaults to $GRADIUM_API_KEY)"
     )
     parser.add_argument(
-        "--api-key", required=True, help="API key for authentication"
+        "--audio", required=True, help="Audio file to transcribe"
     )
-    parser.add_argument(
-        "--audio", type=str, help="Audio to transcribe", default=None
-    )
-    parser.add_argument(
-        "--model-name", type=str, help="ASR model name", default="default"
-    )
-    parser.add_argument("--language", type=str)
-    parser.add_argument("--temp", type=str)
-    args = parser.parse_args()
+    parser.add_argument("--model-name", default="default", help="Model to use")
+    parser.add_argument("--language", default="en", help="Language spoken")
+    parser.add_argument("--temp", type=float, help="Sampling temperature")
+    return parser.parse_args()
 
-    pcm, _ = sphn.read(args.audio, sample_rate=24000)
-    # Convert to single channel, int16 PCM, we expect 24khz
-    pcm = (pcm[0] * 32768).astype(np.int16)
-    print(f"loaded audio, {len(pcm)} samples, {pcm.shape}")
 
-    grc = gradium_client.GradiumClient(base_url=args.url, api_key=args.api_key)
-    setup = {
-        "model_name": args.model_name,
-        "input_format": "pcm",
-    }
-    json_config = {}
-    if args.language is not None:
-        json_config["language"] = args.language
+async def main() -> None:
+    args = parse_args()
+
+    samples, _ = sphn.read(args.audio, sample_rate=SAMPLE_RATE)
+    mono = samples[0]
+    print(f"loaded audio, {len(mono)} samples")
+
+    json_config: dict[str, Any] = {"language": args.language}
     if args.temp is not None:
-        json_config["temp"] = float(args.temp)
-    if len(json_config) > 0:
-        setup["json_config"] = json_config
+        json_config["temp"] = args.temp
+    setup = STTSetup(
+        model_name=ModelName(args.model_name),
+        input_format=AudioFormat("pcm"),
+        json_config=json_config,
+    )
 
-    async def audio_gen(audio, chunk_size: int):
-        for i in range(0, len(audio), chunk_size):
-            yield audio[i : i + chunk_size]
-
-    stream = await grc.stt_stream(setup, audio_gen(pcm, 1920))
-
-    # Use iter_text to only retrieve the text with timestamps.
-    # For VAD information, we use the _stream directly.
-    vad_step = 0
-    async for msg in stream._stream:
-        type_ = msg.get("type")
-        if type_ == "text":
-            print(msg)
-        elif type_ == "step":  # VAD information
-            vad_step += 1
-            # VAD steps occur every 80ms. We recommend using
-            # msg["vad"][2]["inactivity_prob"]
-            # As the probability for the turn to be finished.
-            if vad_step < 10:
-                print("VAD", msg)
+    async with GradiumClient(
+        base_url=BaseUrl(args.url),
+        api_key=ApiKey(args.api_key) if args.api_key else None,
+    ) as client:
+        stream = await client.stt_stream(setup, mono)
+        vad_steps = 0
+        async for event in stream.iter_events():
+            if isinstance(event, stt.TextResponse):
+                print(f"[{event.start_s:.2f}s] {event.text}")
+            elif isinstance(event, stt.StepResponse):
+                # One step per 80 ms frame. The prediction of the third
+                # horizon is the one we recommend for the end of a turn.
+                vad_steps += 1
+                if vad_steps <= VAD_STEPS_SHOWN:
+                    horizons = {
+                        p.horizon_s: p.inactivity_prob for p in event.vad
+                    }
+                    print(f"VAD step {event.step_idx}: {horizons}")
+    print(
+        f"Transcript: {' '.join(p.text for p in stream.text_with_timestamps)}"
+    )
 
 
 if __name__ == "__main__":
