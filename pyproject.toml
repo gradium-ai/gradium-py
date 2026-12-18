@@ -1,12 +1,12 @@
 # Workspace root. The two published packages live in `packages/`:
-#   - gradium-raw: the HTTP/WebSocket API, one function per endpoint.
-#   - gradium:     the higher level client and CLI built on gradium-raw.
+#   - gradium-api: the HTTP/WebSocket API, one function per endpoint.
+#   - gradium:     the higher level client and CLI built on gradium-api.
 [project]
 name = "gradium-py"
 version = "0.0.0"
-description = "Workspace for the gradium and gradium-raw packages"
+description = "Workspace for the gradium and gradium-api packages"
 requires-python = ">=3.10"
-dependencies = ["gradium", "gradium-raw"]
+dependencies = ["gradium", "gradium-api"]
 
 [tool.uv]
 package = false
@@ -16,7 +16,7 @@ members = ["packages/*"]
 
 [tool.uv.sources]
 gradium = { workspace = true }
-gradium-raw = { workspace = true }
+gradium-api = { workspace = true }
 
 [dependency-groups]
 dev = ["pytest>=8", "pytest-asyncio>=0.24", "ruff>=0.8", "ty"]
@@ -44,7 +44,7 @@ ignore = ["E501"]
 "docs/conf.py" = ["A001", "E402"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["gradium", "gradium_raw", "gradium_testing"]
+known-first-party = ["gradium", "gradium_api", "gradium_testing"]
 
 [tool.ty.src]
 include = ["packages", "tests", "examples"]

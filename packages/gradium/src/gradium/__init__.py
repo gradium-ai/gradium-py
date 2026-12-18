@@ -2,7 +2,7 @@
 
 An async client of the Gradium API for speech synthesis, speech recognition,
 speech-to-speech, voice management and usage tracking. It is built on
-`gradium_raw`, the package that mirrors the HTTP and WebSocket API, and adds
+`gradium_api`, the package that mirrors the HTTP and WebSocket API, and adds
 what an application needs on top: buffered and streamed requests, audio as
 bytes or numpy arrays, errors as exceptions.
 
@@ -32,7 +32,7 @@ Example:
     >>> asyncio.run(main())
 """
 
-from gradium_raw import UNSET, Unset
+from gradium_api import UNSET, Unset
 
 from . import audio, errors, realtime, s2s, schemas, speech, stt, tts, types
 from .client import GradiumClient

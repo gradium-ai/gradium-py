@@ -7,8 +7,8 @@ from typing import Any
 import aiohttp
 import pytest
 
-from gradium_raw import ApiError, GradiumRawClient, schemas, stt, tts
-from gradium_raw.types import (
+from gradium_api import ApiError, GradiumApiClient, schemas, stt, tts
+from gradium_api.types import (
     Accent,
     ApiKey,
     AudioFormat,
@@ -66,7 +66,7 @@ WAV_UPLOAD = Upload(
 class Endpoint:
     """One operation of the API reference, and the call that performs it."""
 
-    call: Callable[[GradiumRawClient], Awaitable[Any]]
+    call: Callable[[GradiumApiClient], Awaitable[Any]]
     method: str
     path: str
     reply: Any = None
@@ -340,9 +340,9 @@ ENDPOINTS = {
 
 @pytest.mark.parametrize("name", ENDPOINTS)
 async def test_endpoint_matches_the_api_reference(
-    api: FakeApi, client: GradiumRawClient, name: str
+    api: FakeApi, client: GradiumApiClient, name: str
 ):
-    # The raw client is a transcription of the API reference: each operation
+    # The API client is a transcription of the API reference: each operation
     # must hit its documented method and path with the documented payload,
     # carry only what the caller set, and decode the documented response.
     endpoint = ENDPOINTS[name]
@@ -367,7 +367,7 @@ async def test_endpoint_matches_the_api_reference(
 
 
 async def test_every_request_is_authenticated_and_names_its_source(
-    api: FakeApi, client: GradiumRawClient
+    api: FakeApi, client: GradiumApiClient
 ):
     # The server authenticates on `x-api-key`. `x-api-source` is how Gradium
     # tells its clients apart.
@@ -377,14 +377,14 @@ async def test_every_request_is_authenticated_and_names_its_source(
 
     headers = api.requests[0].headers
     assert headers["x-api-key"] == "gd_test_key"
-    assert headers["x-api-source"].startswith("python-raw-client/")
+    assert headers["x-api-source"].startswith("python-api-client/")
 
 
 async def test_custom_headers_replace_the_default_authentication(api: FakeApi):
     # A self-hosted deployment authenticates with another header: the caller
     # must be able to send it, and to send no `x-api-key` at all.
     api.reply("GET", "usages/credits", json=ENDPOINTS["get_credits"].reply)
-    client = GradiumRawClient(
+    client = GradiumApiClient(
         base_url=BaseUrl(api.base_url),
         headers={HeaderName("Authorization"): HeaderValue("Api-Key secret")},
     )
@@ -397,7 +397,7 @@ async def test_custom_headers_replace_the_default_authentication(api: FakeApi):
 
 
 async def test_an_id_cannot_change_the_route(
-    api: FakeApi, client: GradiumRawClient
+    api: FakeApi, client: GradiumApiClient
 ):
     # An id comes from user data. One that holds a `/` or a `?` must still
     # address a voice, not another endpoint or a query parameter.
@@ -411,7 +411,7 @@ async def test_an_id_cannot_change_the_route(
 
 @pytest.mark.parametrize("voice_id", ["", ".", ".."])
 async def test_an_id_that_a_url_cannot_carry_is_refused(
-    api: FakeApi, client: GradiumRawClient, voice_id: str
+    api: FakeApi, client: GradiumApiClient, voice_id: str
 ):
     # URLs give `.` and `..` a meaning, and an empty segment addresses the
     # collection: such an id would turn `delete_voice` into a request on
@@ -433,7 +433,7 @@ async def test_an_id_that_a_url_cannot_carry_is_refused(
     ],
 )
 async def test_refusal_carries_the_status_and_the_reason(
-    api: FakeApi, client: GradiumRawClient, body: Any, detail: str
+    api: FakeApi, client: GradiumApiClient, body: Any, detail: str
 ):
     # A caller needs the status to decide what to do and the server's reason
     # to tell the user why. Code written against aiohttp keeps working.
@@ -449,7 +449,7 @@ async def test_refusal_carries_the_status_and_the_reason(
 
 
 async def test_error_does_not_print_the_credentials(
-    api: FakeApi, client: GradiumRawClient
+    api: FakeApi, client: GradiumApiClient
 ):
     # Errors are logged and sent to error trackers, often with `repr`. The
     # API key travels in the request headers and must not follow.
@@ -465,7 +465,7 @@ async def test_error_does_not_print_the_credentials(
 
 
 async def test_validation_errors_are_kept_whole(
-    api: FakeApi, client: GradiumRawClient
+    api: FakeApi, client: GradiumApiClient
 ):
     # A 422 lists every invalid field: none of it may be lost.
     errors = [{"loc": ["body", "language"], "msg": "bad", "type": "enum"}]
@@ -484,7 +484,7 @@ async def test_validation_errors_are_kept_whole(
 
 
 async def test_post_text_to_speech_streams_the_raw_audio(
-    api: FakeApi, client: GradiumRawClient
+    api: FakeApi, client: GradiumApiClient
 ):
     # With `only_audio` the body is the audio itself, to write to a file.
     api.reply(
@@ -520,7 +520,7 @@ async def test_post_text_to_speech_streams_the_raw_audio(
 
 
 async def test_post_speech_to_text_streams_the_messages(
-    api: FakeApi, client: GradiumRawClient
+    api: FakeApi, client: GradiumApiClient
 ):
     # The transcript comes as one JSON message per line, whatever the way
     # the lines are cut into network chunks or terminated.
@@ -559,7 +559,7 @@ async def test_post_speech_to_text_streams_the_messages(
 
 
 async def test_refused_stream_raises_before_any_data(
-    api: FakeApi, client: GradiumRawClient
+    api: FakeApi, client: GradiumApiClient
 ):
     # A streamed request that the server refuses must fail on entry, not
     # hand over an error body as if it were audio.
@@ -573,11 +573,11 @@ async def test_refused_stream_raises_before_any_data(
 
 
 async def test_client_works_without_a_context_manager(api: FakeApi):
-    # `client = GradiumRawClient(...)` followed by calls is legitimate use:
+    # `client = GradiumApiClient(...)` followed by calls is legitimate use:
     # it must work and leave no connection behind. The test suite turns the
     # warning of an unclosed session into a failure.
     api.reply("GET", "usages/credits", json=ENDPOINTS["get_credits"].reply)
-    client = GradiumRawClient(
+    client = GradiumApiClient(
         api_key=ApiKey("gd_test_key"), base_url=BaseUrl(api.base_url)
     )
 

@@ -1,4 +1,4 @@
-"""The HTTP endpoints of the live API, through `gradium_raw`.
+"""The HTTP endpoints of the live API, through `gradium_api`.
 
 Every test here also checks the contract the dataclasses encode: a response
 that lacks a documented field fails to decode.
@@ -15,8 +15,8 @@ from integration.conftest import (
     words,
 )
 
-from gradium_raw import ApiError, GradiumRawClient, schemas, stt, tts
-from gradium_raw.types import (
+from gradium_api import ApiError, GradiumApiClient, schemas, stt, tts
+from gradium_api.types import (
     ApiKey,
     AudioFormat,
     BaseUrl,
@@ -29,7 +29,7 @@ from gradium_raw.types import (
 )
 
 
-async def test_credits(client: GradiumRawClient):
+async def test_credits(client: GradiumApiClient):
     # The balance is what an application checks before a costly request.
     summary = await client.get_credits()
 
@@ -38,7 +38,7 @@ async def test_credits(client: GradiumRawClient):
     assert summary.billing_period
 
 
-async def test_usage_summary(client: GradiumRawClient):
+async def test_usage_summary(client: GradiumApiClient):
     # Not in the published reference: this is the check that the endpoint
     # and its fields still exist.
     summary = await client.get_usage_summary(
@@ -50,7 +50,7 @@ async def test_usage_summary(client: GradiumRawClient):
 
 
 async def test_catalog_voices_can_be_listed_and_fetched(
-    client: GradiumRawClient,
+    client: GradiumApiClient,
 ):
     # Picking a voice starts from the catalog: the listing honours its
     # filters, and each entry can be fetched by the id it gives.
@@ -67,7 +67,7 @@ async def test_catalog_voices_can_be_listed_and_fetched(
     assert emma.is_catalog and emma.language == LANGUAGE
 
 
-async def test_unknown_voice_is_refused_with_a_status(client: GradiumRawClient):
+async def test_unknown_voice_is_refused_with_a_status(client: GradiumApiClient):
     # The client sends an id it cannot judge. The refusal has to come back
     # as an error that carries the status and the server's reason.
     with pytest.raises(ApiError) as error:
@@ -79,7 +79,7 @@ async def test_unknown_voice_is_refused_with_a_status(client: GradiumRawClient):
 
 async def test_invalid_api_key_is_refused(base_url: BaseUrl):
     # A revoked or mistyped key is the first failure a user meets.
-    client = GradiumRawClient(api_key=ApiKey("gd_not_a_key"), base_url=base_url)
+    client = GradiumApiClient(api_key=ApiKey("gd_not_a_key"), base_url=base_url)
 
     with pytest.raises(ApiError) as error:
         await client.get_credits()
@@ -88,7 +88,7 @@ async def test_invalid_api_key_is_refused(base_url: BaseUrl):
 
 
 async def test_out_of_range_value_is_judged_by_the_server(
-    client: GradiumRawClient,
+    client: GradiumApiClient,
 ):
     # The client validates nothing: a value the API documents as out of
     # range must reach the server and be refused there.
@@ -101,7 +101,7 @@ async def test_out_of_range_value_is_judged_by_the_server(
     assert error.value.status == 422
 
 
-async def test_pronunciation_dictionary_lifecycle(client: GradiumRawClient):
+async def test_pronunciation_dictionary_lifecycle(client: GradiumApiClient):
     # A dictionary is created, read, changed, listed and deleted. Deleting
     # is checked too: a leftover would pile up in the organization.
     name = f"sdk-integration-{uuid.uuid4().hex[:8]}"
@@ -147,7 +147,7 @@ async def test_pronunciation_dictionary_lifecycle(client: GradiumRawClient):
     assert error.value.status == 404
 
 
-async def test_voice_design_listings(client: GradiumRawClient):
+async def test_voice_design_listings(client: GradiumApiClient):
     # The read-only side of voice design: the accents a voice can be
     # localized to, and the candidates the organization holds.
     accents = await client.list_available_accents()
@@ -160,7 +160,7 @@ async def test_voice_design_listings(client: GradiumRawClient):
     assert len(candidates.embeddings) <= 5
 
 
-async def test_post_text_to_speech_gives_raw_audio(client: GradiumRawClient):
+async def test_post_text_to_speech_gives_raw_audio(client: GradiumApiClient):
     # The one-request way to get an audio file.
     request = tts.PostRequest(
         text="Hello.",
@@ -175,7 +175,7 @@ async def test_post_text_to_speech_gives_raw_audio(client: GradiumRawClient):
     assert audio[:4] == b"RIFF" and len(audio) > 1000
 
 
-async def test_post_text_to_speech_gives_messages(client: GradiumRawClient):
+async def test_post_text_to_speech_gives_messages(client: GradiumApiClient):
     # Without `only_audio` the body is the message stream of the WebSocket,
     # one JSON document per line, closed by `end_of_stream`.
     request = tts.PostRequest(
@@ -192,7 +192,7 @@ async def test_post_text_to_speech_gives_messages(client: GradiumRawClient):
 
 
 async def test_post_speech_to_text_transcribes_a_recording(
-    client: GradiumRawClient, spoken_wav: bytes
+    client: GradiumApiClient, spoken_wav: bytes
 ):
     # A whole recording goes up in one request and its transcript comes
     # back as a stream of messages.
@@ -212,7 +212,7 @@ async def test_post_speech_to_text_transcribes_a_recording(
     assert isinstance(messages[-1], stt.EndOfStreamResponse)
 
 
-async def test_refused_post_fails_before_the_stream(client: GradiumRawClient):
+async def test_refused_post_fails_before_the_stream(client: GradiumApiClient):
     # A bad voice is reported by the HTTP status, not by a broken body.
     request = tts.PostRequest(
         text="Hello.", voice_id=VoiceId("this-voice-does-not-exist")

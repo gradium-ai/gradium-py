@@ -1,6 +1,6 @@
 """Speech-to-text on the WebSocket, message by message.
 
-    uv run examples/raw/stt_streaming.py --audio speech.wav --language en
+    uv run examples/api/stt_streaming.py --audio speech.wav --language en
 
 The client sends a setup, the audio in chunks and an end of stream. Sending and
 receiving run side by side: the server answers while the audio is still going
@@ -13,8 +13,8 @@ import asyncio
 import json
 import os
 
-from gradium_raw import GradiumRawClient, encode_audio, stt
-from gradium_raw.types import (
+from gradium_api import GradiumApiClient, encode_audio, stt
+from gradium_api.types import (
     ApiKey,
     AudioFormat,
     BaseUrl,
@@ -25,7 +25,9 @@ CHUNK_BYTES = 4096
 
 
 async def main() -> None:
-    parser = argparse.ArgumentParser(description="Raw speech-to-text")
+    parser = argparse.ArgumentParser(
+        description="Speech-to-text with gradium-api"
+    )
     parser.add_argument("--url", default="https://api.gradium.ai/api/")
     parser.add_argument(
         "--api-key",
@@ -40,7 +42,7 @@ async def main() -> None:
     with open(args.audio, "rb") as f:
         recording = f.read()
 
-    async with GradiumRawClient(
+    async with GradiumApiClient(
         api_key=ApiKey(args.api_key), base_url=BaseUrl(args.url)
     ) as client:
         async with client.stream_speech_to_text() as stream:

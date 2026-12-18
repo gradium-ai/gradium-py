@@ -11,9 +11,9 @@ The two packages
 
 * ``gradium`` is the high-level client. ``pip install gradium`` still gives
   you everything the 0.6 package did, and the ``gradium`` command.
-* ``gradium-raw`` (``import gradium_raw``) mirrors the HTTP and WebSocket API.
-  ``gradium`` depends on it, and ``client.raw`` is the
-  :class:`~gradium_raw.GradiumRawClient` it uses. Use it for the endpoints
+* ``gradium-api`` (``import gradium_api``) mirrors the HTTP and WebSocket API.
+  ``gradium`` depends on it, and ``client.api`` is the
+  :class:`~gradium_api.GradiumApiClient` it uses. Use it for the endpoints
   ``GradiumClient`` does not wrap.
 
 Setups are dataclasses
@@ -242,4 +242,4 @@ New in 0.7
   ``voice_localize``, ``voice_accents``, ``voice_embedding_list`` and
   ``voice_embedding_delete``.
 * ``watermark_verify``.
-* Every other endpoint, through ``client.raw``.
+* Every other endpoint, through ``client.api``.

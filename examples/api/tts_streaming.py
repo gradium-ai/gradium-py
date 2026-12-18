@@ -1,6 +1,6 @@
 """Text-to-speech on the WebSocket, message by message.
 
-    uv run examples/raw/tts_streaming.py --text "Hello world"
+    uv run examples/api/tts_streaming.py --text "Hello world"
 
 The client sends a setup, the text and an end of stream. The server answers
 with `ready`, then `audio` and `text` messages, then `end_of_stream`. Audio
@@ -12,8 +12,8 @@ import argparse
 import asyncio
 import os
 
-from gradium_raw import GradiumRawClient, decode_audio, tts
-from gradium_raw.types import (
+from gradium_api import GradiumApiClient, decode_audio, tts
+from gradium_api.types import (
     ApiKey,
     AudioFormat,
     BaseUrl,
@@ -22,7 +22,9 @@ from gradium_raw.types import (
 
 
 async def main() -> None:
-    parser = argparse.ArgumentParser(description="Raw text-to-speech")
+    parser = argparse.ArgumentParser(
+        description="Text-to-speech with gradium-api"
+    )
     parser.add_argument("--url", default="https://api.gradium.ai/api/")
     parser.add_argument(
         "--api-key",
@@ -38,7 +40,7 @@ async def main() -> None:
     args = parser.parse_args()
 
     audio = bytearray()
-    async with GradiumRawClient(
+    async with GradiumApiClient(
         api_key=ApiKey(args.api_key), base_url=BaseUrl(args.url)
     ) as client:
         async with client.stream_text_to_speech() as stream:

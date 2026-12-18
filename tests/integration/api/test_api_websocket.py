@@ -1,4 +1,4 @@
-"""The speech WebSockets of the live API, through `gradium_raw`."""
+"""The speech WebSockets of the live API, through `gradium_api`."""
 
 import json
 
@@ -9,15 +9,15 @@ from integration.conftest import (
     words,
 )
 
-from gradium_raw import (
-    GradiumRawClient,
+from gradium_api import (
+    GradiumApiClient,
     decode_audio,
     encode_audio,
     s2s,
     stt,
     tts,
 )
-from gradium_raw.types import (
+from gradium_api.types import (
     AudioFormat,
     BaseUrl,
     ClientReqId,
@@ -35,7 +35,7 @@ def _chunks(audio: bytes) -> list[bytes]:
     return [audio[i : i + CHUNK] for i in range(0, len(audio), CHUNK)]
 
 
-async def test_text_to_speech(client: GradiumRawClient):
+async def test_text_to_speech(client: GradiumApiClient):
     # The whole documented exchange: `ready` first, then audio with its
     # timing and the text it speaks, then `end_of_stream`.
     messages = []
@@ -65,10 +65,10 @@ async def test_text_to_speech(client: GradiumRawClient):
 
 
 async def test_text_to_speech_refusal_is_an_error_message(
-    client: GradiumRawClient,
+    client: GradiumApiClient,
 ):
     # An unknown voice is refused by the server with an `error` message
-    # that says why, followed by a close with the same code. The raw client
+    # that says why, followed by a close with the same code. The API client
     # hands the message over instead of raising.
     async with client.stream_text_to_speech() as stream:
         await stream.send(
@@ -84,7 +84,7 @@ async def test_text_to_speech_refusal_is_an_error_message(
     assert stream.close_code == errors[-1].code
 
 
-async def test_log_messages_are_opt_in(client: GradiumRawClient):
+async def test_log_messages_are_opt_in(client: GradiumApiClient):
     # A misspelt setting is silently ignored unless the setup asks for the
     # server's warnings with `log_level`.
     async with client.stream_text_to_speech() as stream:
@@ -105,12 +105,12 @@ async def test_log_messages_are_opt_in(client: GradiumRawClient):
 
 
 async def test_connection_with_a_temporary_token(
-    client: GradiumRawClient, base_url: BaseUrl
+    client: GradiumApiClient, base_url: BaseUrl
 ):
     # The browser flow: a backend swaps its key for a token, and a client
     # that holds no key connects with it.
     token = await client.generate_temp_token()
-    keyless = GradiumRawClient(base_url=base_url)
+    keyless = GradiumApiClient(base_url=base_url)
 
     async with keyless.stream_text_to_speech(token=token.token) as stream:
         await stream.send(tts.SetupRequest(voice_id=VOICE_ID))
@@ -120,7 +120,7 @@ async def test_connection_with_a_temporary_token(
     assert isinstance(ready, tts.ReadyResponse)
 
 
-async def test_multiplexed_text_to_speech(client: GradiumRawClient):
+async def test_multiplexed_text_to_speech(client: GradiumApiClient):
     # Two requests on one socket: the server tags its answers with the id
     # of the request they belong to, and keeps the socket open in between.
     ids = [ClientReqId("first"), ClientReqId("second")]
@@ -151,7 +151,7 @@ async def test_multiplexed_text_to_speech(client: GradiumRawClient):
     assert all(audio.get(req, 0) > 0 for req in ids)
 
 
-async def test_speech_to_text(client: GradiumRawClient, spoken_wav: bytes):
+async def test_speech_to_text(client: GradiumApiClient, spoken_wav: bytes):
     # A recording goes in chunk by chunk. The transcript comes back in
     # pieces with a start, each closed by an `end_text`, along with voice
     # activity steps and the answer to a flush.
@@ -184,7 +184,7 @@ async def test_speech_to_text(client: GradiumRawClient, spoken_wav: bytes):
     assert isinstance(messages[-1], stt.EndOfStreamResponse)
 
 
-async def test_speech_to_speech(client: GradiumRawClient, spoken_wav: bytes):
+async def test_speech_to_speech(client: GradiumApiClient, spoken_wav: bytes):
     # English speech goes in, French speech and its text come out.
     messages = []
     async with client.stream_speech_to_speech() as stream:

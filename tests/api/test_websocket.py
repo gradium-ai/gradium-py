@@ -2,16 +2,16 @@
 
 import pytest
 
-from gradium_raw import (
+from gradium_api import (
     DecodeError,
-    GradiumRawClient,
+    GradiumApiClient,
     decode_audio,
     encode_audio,
     s2s,
     stt,
     tts,
 )
-from gradium_raw.types import (
+from gradium_api.types import (
     ApiKey,
     AudioFormat,
     BaseUrl,
@@ -40,7 +40,7 @@ STT_READY = {
 }
 
 
-async def test_text_to_speech_exchange(api: FakeApi, client: GradiumRawClient):
+async def test_text_to_speech_exchange(api: FakeApi, client: GradiumApiClient):
     # The whole protocol of a request, both ways: the client messages reach
     # the server as the JSON the API documents, and the server messages come
     # back as their dataclasses, in order.
@@ -77,7 +77,7 @@ async def test_text_to_speech_exchange(api: FakeApi, client: GradiumRawClient):
     assert stream.close_code == 1000
 
 
-async def test_speech_to_text_exchange(api: FakeApi, client: GradiumRawClient):
+async def test_speech_to_text_exchange(api: FakeApi, client: GradiumApiClient):
     # Audio and flushes go out base64-encoded and numbered as given; the
     # transcript, its end times and the flush acknowledgement come back typed.
     api.websocket(
@@ -114,7 +114,7 @@ async def test_speech_to_text_exchange(api: FakeApi, client: GradiumRawClient):
 
 
 async def test_speech_to_speech_exchange(
-    api: FakeApi, client: GradiumRawClient
+    api: FakeApi, client: GradiumApiClient
 ):
     # Speech-to-speech takes audio in and gives audio and text back.
     api.websocket(
@@ -153,9 +153,9 @@ async def test_speech_to_speech_exchange(
 
 
 async def test_error_message_is_returned_like_any_other(
-    api: FakeApi, client: GradiumRawClient
+    api: FakeApi, client: GradiumApiClient
 ):
-    # The raw client reports what the server says and leaves the judgement
+    # The API client reports what the server says and leaves the judgement
     # to the caller: an `error` is a message, then the close code follows.
     async def refuse(socket: FakeSocket) -> None:
         await socket.receive()
@@ -180,7 +180,7 @@ async def test_error_message_is_returned_like_any_other(
 
 
 async def test_malformed_message_is_reported(
-    api: FakeApi, client: GradiumRawClient
+    api: FakeApi, client: GradiumApiClient
 ):
     # Something that is not JSON cannot be handed over as a message: the
     # caller gets an error that holds what was received.
@@ -198,7 +198,7 @@ async def test_malformed_message_is_reported(
 
 
 async def test_multiplexed_messages_carry_their_request_id(
-    api: FakeApi, client: GradiumRawClient
+    api: FakeApi, client: GradiumApiClient
 ):
     # Several requests share one socket by tagging every message with a
     # `client_req_id`, which the server echoes on its answers.
@@ -228,7 +228,7 @@ async def test_connection_with_a_temporary_token(api: FakeApi):
     # A browser-side client holds no API key: it connects with the token
     # its backend obtained, passed in the URL.
     api.websocket("speech/tts", speech_script(ready=TTS_READY))
-    client = GradiumRawClient(base_url=BaseUrl(api.base_url))
+    client = GradiumApiClient(base_url=BaseUrl(api.base_url))
 
     async with client.stream_text_to_speech(token=TempToken("tmp")) as stream:
         await stream.send(tts.SetupRequest())
@@ -245,7 +245,7 @@ async def test_websocket_is_authenticated_and_can_be_rerouted(api: FakeApi):
     # The API key goes in the handshake headers. A self-hosted deployment
     # serves the socket on another path, which the caller can name.
     api.websocket("custom/route", speech_script(ready=TTS_READY))
-    client = GradiumRawClient(
+    client = GradiumApiClient(
         api_key=ApiKey("gd_test_key"), base_url=BaseUrl(api.base_url)
     )
 

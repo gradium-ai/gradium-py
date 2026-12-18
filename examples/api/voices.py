@@ -1,9 +1,9 @@
 """Credits and voices over HTTP.
 
-    uv run examples/raw/voices.py --voice-id YTpq7expH9539ERJ
+    uv run examples/api/voices.py --voice-id YTpq7expH9539ERJ
 
 Prints the credit balance, lists voices of the catalog, then fetches one voice
-by id. A refusal from the server raises `gradium_raw.ApiError`, which carries
+by id. A refusal from the server raises `gradium_api.ApiError`, which carries
 the HTTP status.
 """
 
@@ -11,12 +11,14 @@ import argparse
 import asyncio
 import os
 
-from gradium_raw import GradiumRawClient, schemas
-from gradium_raw.types import ApiKey, BaseUrl, Count, VoiceId
+from gradium_api import GradiumApiClient, schemas
+from gradium_api.types import ApiKey, BaseUrl, Count, VoiceId
 
 
 async def main() -> None:
-    parser = argparse.ArgumentParser(description="Raw credits and voices")
+    parser = argparse.ArgumentParser(
+        description="Credits and voices with gradium-api"
+    )
     parser.add_argument("--url", default="https://api.gradium.ai/api/")
     parser.add_argument(
         "--api-key",
@@ -28,7 +30,7 @@ async def main() -> None:
     parser.add_argument("--voice-id", default="YTpq7expH9539ERJ")
     args = parser.parse_args()
 
-    async with GradiumRawClient(
+    async with GradiumApiClient(
         api_key=ApiKey(args.api_key), base_url=BaseUrl(args.url)
     ) as client:
         balance = await client.get_credits()

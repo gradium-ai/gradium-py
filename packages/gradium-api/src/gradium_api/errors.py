@@ -1,4 +1,4 @@
-"""Errors raised by the raw client.
+"""Errors raised by the API client.
 
 The transport is aiohttp, and its errors (`aiohttp.ClientError`) reach the
 caller untouched: connection failures, a refused WebSocket handshake, a
@@ -50,11 +50,11 @@ def _without_credentials(info: aiohttp.RequestInfo) -> aiohttp.RequestInfo:
     )
 
 
-class GradiumRawError(Exception):
+class GradiumApiError(Exception):
     """Base class of the errors raised by this package."""
 
 
-class ApiError(GradiumRawError, aiohttp.ClientResponseError):
+class ApiError(GradiumApiError, aiohttp.ClientResponseError):
     """The server answered an HTTP request with a 4xx or 5xx status.
 
     Attributes:
@@ -104,7 +104,7 @@ class ApiError(GradiumRawError, aiohttp.ClientResponseError):
         return parsed.get("detail", parsed.get("error"))
 
 
-class DecodeError(GradiumRawError):
+class DecodeError(GradiumApiError):
     """A payload from the server does not have the shape the API documents.
 
     Attributes:
@@ -116,5 +116,5 @@ class DecodeError(GradiumRawError):
         self.payload = payload
 
 
-class WebSocketError(GradiumRawError, aiohttp.ClientError):
+class WebSocketError(GradiumApiError, aiohttp.ClientError):
     """The WebSocket connection failed while reading."""

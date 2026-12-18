@@ -19,7 +19,7 @@ from gradium import (
     TTSSetup,
 )
 from gradium.types import AudioFormat, ClientReqId, Seconds, StreamId, VoiceId
-from gradium_raw import stt
+from gradium_api import stt
 from gradium_testing.fake_api import (
     CLOSE_TIMEOUT_S,
     FakeApi,

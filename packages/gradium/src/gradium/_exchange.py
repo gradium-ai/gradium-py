@@ -13,13 +13,13 @@ from typing import Any, Generic, TypeVar
 
 import aiohttp
 
-from gradium_raw import WebSocketStream
-from gradium_raw.messages import (
+from gradium_api import WebSocketStream
+from gradium_api.messages import (
     EndOfStreamResponse,
     ErrorResponse,
     LogResponse,
 )
-from gradium_raw.types import CloseCode
+from gradium_api.types import CloseCode
 
 from .errors import ConnectionClosedError, ProtocolError, ServerError
 

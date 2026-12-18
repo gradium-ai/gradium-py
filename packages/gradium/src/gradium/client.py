@@ -8,22 +8,22 @@ from collections.abc import Mapping, Sequence
 
 import aiohttp
 
-from gradium_raw import (
+from gradium_api import (
     UNSET,
-    GradiumRawClient,
+    GradiumApiClient,
     Unset,
     s2s,
     schemas,
     stt,
     tts,
 )
-from gradium_raw.client import (
+from gradium_api.client import (
     DEFAULT_BASE_URL,
     SPEECH_ASR_PATH,
     SPEECH_S2S_PATH,
     SPEECH_TTS_PATH,
 )
-from gradium_raw.types import (
+from gradium_api.types import (
     Accent,
     ApiKey,
     ApiSource,
@@ -130,10 +130,10 @@ class GradiumClient:
         ...     voices = await client.voice_list()
 
     Every endpoint of the API, including the ones this class does not wrap,
-    is available through `raw`.
+    is available through `api`.
 
     Attributes:
-        raw: The `GradiumRawClient` the client is built on.
+        api: The `GradiumApiClient` the client is built on.
     """
 
     def __init__(
@@ -177,7 +177,7 @@ class GradiumClient:
             raise ValueError(
                 f"missing API key: pass `api_key` or set {API_KEY_ENV}"
             )
-        self.raw = GradiumRawClient(
+        self.api = GradiumApiClient(
             api_key=api_key,
             base_url=normalize_base_url(base_url),
             headers=headers,
@@ -189,7 +189,7 @@ class GradiumClient:
         self._s2s_route = s2s_route
 
     async def __aenter__(self) -> "GradiumClient":
-        await self.raw.__aenter__()
+        await self.api.__aenter__()
         return self
 
     async def __aexit__(self, *exc_info: object) -> None:
@@ -197,7 +197,7 @@ class GradiumClient:
 
     async def close(self) -> None:
         """Close the HTTP session the client opened, if any."""
-        await self.raw.close()
+        await self.api.close()
 
     # -- Text-to-speech ------------------------------------------------------
 
@@ -227,7 +227,7 @@ class GradiumClient:
             aiohttp.ClientError: If the connection fails.
         """
         exchange = await Exchange.start(
-            self.raw.stream_text_to_speech(path=self._tts_route),
+            self.api.stream_text_to_speech(path=self._tts_route),
             speech.tts_requests(setup, text),
         )
         ready = await exchange.ready(tts.ReadyResponse)
@@ -272,7 +272,7 @@ class GradiumClient:
                 the setup before entering the block.
         """
         return TTSRealtime(
-            lambda: self.raw.stream_text_to_speech(path=self._tts_route),
+            lambda: self.api.stream_text_to_speech(path=self._tts_route),
             setup or TTSSetup(),
             send_setup_on_start=send_setup_on_start,
             wait_for_ready_on_start=wait_for_ready_on_start,
@@ -308,7 +308,7 @@ class GradiumClient:
             aiohttp.ClientError: If the connection fails.
         """
         exchange = await Exchange.start(
-            self.raw.stream_speech_to_text(path=self._stt_route),
+            self.api.stream_speech_to_text(path=self._stt_route),
             speech.audio_requests(setup, audio),
         )
         ready = await exchange.ready(stt.ReadyResponse)
@@ -354,7 +354,7 @@ class GradiumClient:
                 the setup before entering the block.
         """
         return STTRealtime(
-            lambda: self.raw.stream_speech_to_text(path=self._stt_route),
+            lambda: self.api.stream_speech_to_text(path=self._stt_route),
             setup or STTSetup(),
             send_setup_on_start=send_setup_on_start,
             wait_for_ready_on_start=wait_for_ready_on_start,
@@ -380,7 +380,7 @@ class GradiumClient:
             aiohttp.ClientError: If the connection fails.
         """
         exchange = await Exchange.start(
-            self.raw.stream_speech_to_speech(path=self._s2s_route),
+            self.api.stream_speech_to_speech(path=self._s2s_route),
             speech.audio_requests(setup, audio),
         )
         ready = await exchange.ready(s2s.ReadyResponse)
@@ -417,7 +417,7 @@ class GradiumClient:
                 the setup before entering the block.
         """
         return S2SRealtime(
-            lambda: self.raw.stream_speech_to_speech(path=self._s2s_route),
+            lambda: self.api.stream_speech_to_speech(path=self._s2s_route),
             setup or S2SSetup(),
             send_setup_on_start=send_setup_on_start,
             wait_for_ready_on_start=wait_for_ready_on_start,
@@ -431,7 +431,7 @@ class GradiumClient:
         Raises:
             ApiError: If the server refuses the request.
         """
-        return await self.raw.get_credits()
+        return await self.api.get_credits()
 
     async def usage_summary(self) -> schemas.UsageSummary:
         """The usage of the API key: sessions, audio, text and credits.
@@ -439,7 +439,7 @@ class GradiumClient:
         Raises:
             ApiError: If the server refuses the request.
         """
-        return await self.raw.get_usage_summary()
+        return await self.api.get_usage_summary()
 
     # -- Voices --------------------------------------------------------------
 
@@ -474,7 +474,7 @@ class GradiumClient:
             ApiError: If the server refuses the request.
         """
         path = pathlib.Path(audio_file)
-        return await self.raw.create_voice(
+        return await self.api.create_voice(
             schemas.CreateVoiceBody(
                 audio_file=await _audio_file(path, input_format),
                 name=path.name if name is None else name,
@@ -493,7 +493,7 @@ class GradiumClient:
             ApiError: If the server refuses the request, e.g. a 404 for an
                 unknown voice.
         """
-        return await self.raw.get_voice(voice_uid)
+        return await self.api.get_voice(voice_uid)
 
     async def voice_list(
         self,
@@ -514,7 +514,7 @@ class GradiumClient:
         Raises:
             ApiError: If the server refuses the request.
         """
-        return await self.raw.get_voices(
+        return await self.api.get_voices(
             schemas.GetVoicesQuery(
                 skip=skip, limit=limit, include_catalog=include_catalog
             )
@@ -536,7 +536,7 @@ class GradiumClient:
         Raises:
             ApiError: If the server refuses the request.
         """
-        return await self.raw.update_voice(
+        return await self.api.update_voice(
             voice_uid,
             schemas.VoiceUpdate(
                 name=name,
@@ -552,7 +552,7 @@ class GradiumClient:
         Raises:
             ApiError: If the server refuses the request.
         """
-        await self.raw.delete_voice(voice_uid)
+        await self.api.delete_voice(voice_uid)
 
     async def voice_match(
         self,
@@ -572,7 +572,7 @@ class GradiumClient:
             OSError: If the file cannot be read.
             ApiError: If the server refuses the request.
         """
-        response = await self.raw.match_voices(
+        response = await self.api.match_voices(
             schemas.MatchVoicesBody(
                 audio_file=await _audio_file(audio_file),
                 language=language,
@@ -593,7 +593,7 @@ class GradiumClient:
         Raises:
             ApiError: If the server refuses the request.
         """
-        response = await self.raw.similar_voices(
+        response = await self.api.similar_voices(
             voice_uid,
             schemas.SimilarVoicesQuery(language=language, top_k=top_k),
         )
@@ -633,7 +633,7 @@ class GradiumClient:
             ApiError: If the server refuses the request, e.g. a 402 when the
                 credits run short.
         """
-        response = await self.raw.generate_voice(
+        response = await self.api.generate_voice(
             schemas.VoiceGenerationRequest(
                 prompt=prompt, language=language, n_samples=n_samples
             )
@@ -653,7 +653,7 @@ class GradiumClient:
         Raises:
             ApiError: If the server refuses the request.
         """
-        response = await self.raw.enhance_voice(
+        response = await self.api.enhance_voice(
             schemas.EnhanceRequest(src_voice=src_voice, n_samples=n_samples)
         )
         return response.embeddings
@@ -682,7 +682,7 @@ class GradiumClient:
         Raises:
             ApiError: If the server refuses the request.
         """
-        response = await self.raw.localize_voice(
+        response = await self.api.localize_voice(
             schemas.LocalizeRequest(
                 src_voice=src_voice,
                 target_language=target_language,
@@ -699,7 +699,7 @@ class GradiumClient:
         Raises:
             ApiError: If the server refuses the request.
         """
-        return (await self.raw.list_available_accents()).languages
+        return (await self.api.list_available_accents()).languages
 
     async def voice_embedding_list(
         self,
@@ -712,7 +712,7 @@ class GradiumClient:
         Raises:
             ApiError: If the server refuses the request.
         """
-        response = await self.raw.list_voice_embeddings(
+        response = await self.api.list_voice_embeddings(
             schemas.ListVoiceEmbeddingsQuery(skip=skip, limit=limit)
         )
         return response.embeddings
@@ -727,7 +727,7 @@ class GradiumClient:
                 because it expired.
             ApiError: If the server refuses the request.
         """
-        response = await self.raw.list_voice_embeddings(
+        response = await self.api.list_voice_embeddings(
             schemas.ListVoiceEmbeddingsQuery(embedding_id=embedding_id)
         )
         if not response.embeddings:
@@ -779,7 +779,7 @@ class GradiumClient:
         Raises:
             ApiError: If the server refuses the request.
         """
-        await self.raw.delete_voice_embedding(embedding_id)
+        await self.api.delete_voice_embedding(embedding_id)
 
     async def voice_tts(
         self,
@@ -821,7 +821,7 @@ class GradiumClient:
                 only_audio=True,
             )
         )
-        async with self.raw.post_text_to_speech(
+        async with self.api.post_text_to_speech(
             request, path=self._tts_route
         ) as stream:
             raw_data = await stream.read()
@@ -849,7 +849,7 @@ class GradiumClient:
             ApiError: If the server refuses the request, e.g. a 409 when a
                 voice was already made from the candidate.
         """
-        return await self.raw.create_voice_from_embedding(
+        return await self.api.create_voice_from_embedding(
             schemas.VoiceFromEmbeddingCreate(
                 voxium_embedding_id=embedding_id,
                 name=name,
@@ -874,7 +874,7 @@ class GradiumClient:
         Raises:
             ApiError: If the server refuses the request.
         """
-        return await self.raw.create_pronunciation_dictionary(
+        return await self.api.create_pronunciation_dictionary(
             schemas.PronunciationDictionaryCreate(
                 name=name,
                 language=language,
@@ -895,7 +895,7 @@ class GradiumClient:
         Raises:
             ApiError: If the server refuses the request.
         """
-        response = await self.raw.list_pronunciation_dictionaries(
+        response = await self.api.list_pronunciation_dictionaries(
             schemas.ListPronunciationDictionariesQuery(
                 limit=limit, offset=offset, language=language
             )
@@ -910,7 +910,7 @@ class GradiumClient:
         Raises:
             ApiError: If the server refuses the request.
         """
-        return await self.raw.get_pronunciation_dictionary(uid)
+        return await self.api.get_pronunciation_dictionary(uid)
 
     async def pronunciation_update(
         self,
@@ -929,7 +929,7 @@ class GradiumClient:
         Raises:
             ApiError: If the server refuses the request.
         """
-        return await self.raw.update_pronunciation_dictionary(
+        return await self.api.update_pronunciation_dictionary(
             uid,
             schemas.PronunciationDictionaryUpdate(
                 name=name,
@@ -945,7 +945,7 @@ class GradiumClient:
         Raises:
             ApiError: If the server refuses the request.
         """
-        await self.raw.delete_pronunciation_dictionary(uid)
+        await self.api.delete_pronunciation_dictionary(uid)
 
     # -- Watermark -----------------------------------------------------------
 
@@ -961,7 +961,7 @@ class GradiumClient:
             OSError: If the file cannot be read.
             ApiError: If the server refuses the request.
         """
-        return await self.raw.verify_watermark(
+        return await self.api.verify_watermark(
             schemas.VerifyWatermarkBody(
                 audio_file=await _audio_file(audio_file)
             )

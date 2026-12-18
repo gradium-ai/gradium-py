@@ -1,6 +1,6 @@
 """Text-to-speech authenticated with a temporary token.
 
-    uv run examples/raw/temp_token.py --text "Hello world"
+    uv run examples/api/temp_token.py --text "Hello world"
 
 A backend swaps its API key for a short-lived token, which a browser or mobile
 client then uses to open one WebSocket without ever holding the key. Both
@@ -12,8 +12,8 @@ import argparse
 import asyncio
 import os
 
-from gradium_raw import GradiumRawClient, decode_audio, tts
-from gradium_raw.types import ApiKey, AudioFormat, BaseUrl, VoiceId
+from gradium_api import GradiumApiClient, decode_audio, tts
+from gradium_api.types import ApiKey, AudioFormat, BaseUrl, VoiceId
 
 
 async def main() -> None:
@@ -35,14 +35,14 @@ async def main() -> None:
     parser.add_argument("--out", default="out.wav")
     args = parser.parse_args()
 
-    async with GradiumRawClient(
+    async with GradiumApiClient(
         api_key=ApiKey(args.api_key), base_url=BaseUrl(args.url)
     ) as backend:
         token = await backend.generate_temp_token()
     print(f"Token {token.token[:20]}... expires at {token.expires_at}")
 
     audio = bytearray()
-    async with GradiumRawClient(base_url=BaseUrl(args.url)) as keyless:
+    async with GradiumApiClient(base_url=BaseUrl(args.url)) as keyless:
         async with keyless.stream_text_to_speech(token=token.token) as stream:
             await stream.send(
                 tts.SetupRequest(

@@ -1,12 +1,12 @@
 name: Publish to PyPI
 
-# Publishes the `gradium-raw` and `gradium` packages to PyPI whenever a GitHub
+# Publishes the `gradium-api` and `gradium` packages to PyPI whenever a GitHub
 # Release is published. Uses PyPI Trusted Publishing (OIDC) so no long-lived
 # API token needs to be stored as a secret.
 #
 # One-time setup on PyPI (https://pypi.org/manage/account/publishing/), once
-# for each of the two projects, `gradium` and `gradium-raw`:
-#   - Project name:      gradium / gradium-raw
+# for each of the two projects, `gradium` and `gradium-api`:
+#   - Project name:      gradium / gradium-api
 #   - Owner:             gradium-ai
 #   - Repository name:   gradium-py
 #   - Workflow name:     CI.yml
@@ -14,11 +14,11 @@ name: Publish to PyPI
 #
 # Release flow:
 #   1. Bump the version in packages/gradium/src/gradium/version.py and in
-#      packages/gradium-raw/src/gradium_raw/version.py, and the `gradium-raw`
+#      packages/gradium-api/src/gradium_api/version.py, and the `gradium-api`
 #      pin in packages/gradium/pyproject.toml. The three must agree.
 #   2. Create a GitHub Release tagged v<version> (e.g. v0.7.0).
 #   3. This workflow builds both packages and uploads them to PyPI,
-#      `gradium-raw` first since `gradium` depends on it.
+#      `gradium-api` first since `gradium` depends on it.
 
 on:
   release:
@@ -53,16 +53,16 @@ jobs:
 
       - name: Build sdists and wheels
         run: |
-          uv build --package gradium-raw --out-dir dist/gradium-raw
+          uv build --package gradium-api --out-dir dist/gradium-api
           uv build --package gradium --out-dir dist/gradium
 
       - name: Check distribution metadata
-        run: uvx twine check dist/gradium-raw/* dist/gradium/*
+        run: uvx twine check dist/gradium-api/* dist/gradium/*
 
       - name: Use the wheels as a command and as a dependency
         run: |
           mkdir dist/all
-          cp dist/gradium-raw/*.whl dist/gradium/*.whl dist/all/
+          cp dist/gradium-api/*.whl dist/gradium/*.whl dist/all/
           scripts/smoke_test_packages.sh dist/all
           rm -r dist/all
 
@@ -72,13 +72,13 @@ jobs:
           name: dist
           path: dist/
 
-  publish-raw:
-    name: Publish gradium-raw to PyPI
+  publish-api:
+    name: Publish gradium-api to PyPI
     needs: build
     runs-on: ubuntu-latest
     environment:
       name: pypi
-      url: https://pypi.org/project/gradium-raw/
+      url: https://pypi.org/project/gradium-api/
     permissions:
       id-token: write # required for Trusted Publishing (OIDC)
     steps:
@@ -91,11 +91,11 @@ jobs:
       - name: Publish to PyPI
         uses: pypa/gh-action-pypi-publish@release/v1
         with:
-          packages-dir: dist/gradium-raw/
+          packages-dir: dist/gradium-api/
 
   publish:
     name: Publish gradium to PyPI
-    needs: publish-raw
+    needs: publish-api
     runs-on: ubuntu-latest
     environment:
       name: pypi

@@ -15,7 +15,7 @@ from collections.abc import AsyncIterator, Sequence
 
 import aiohttp
 
-from gradium_raw import UNSET, GradiumRawError
+from gradium_api import UNSET, GradiumApiError
 
 from . import audio as audio_lib
 from .client import API_KEY_ENV, DEFAULT_BASE_URL, GradiumClient
@@ -184,7 +184,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return asyncio.run(args.run(args))
     except (
         GradiumError,
-        GradiumRawError,
+        GradiumApiError,
         aiohttp.ClientError,
         OSError,
         ValueError,

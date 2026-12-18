@@ -1,4 +1,4 @@
-"""The raw client: one method per endpoint of the Gradium API.
+"""The API client: one method per endpoint of the Gradium API.
 
 Each method is named after its operation in the API reference, takes the
 request dataclass of the endpoint and returns its response dataclass. Nothing
@@ -36,7 +36,7 @@ from .types import (
 from .version import __version__
 
 DEFAULT_BASE_URL = BaseUrl("https://api.gradium.ai/api/")
-API_SOURCE = ApiSource(f"python-raw-client/{__version__}")
+API_SOURCE = ApiSource(f"python-api-client/{__version__}")
 
 SPEECH_TTS_PATH = UrlPath("speech/tts")
 SPEECH_ASR_PATH = UrlPath("speech/asr")
@@ -126,7 +126,7 @@ async def _release(transport: Any) -> None:
         await asyncio.sleep(0)
 
 
-class GradiumRawClient:
+class GradiumApiClient:
     """Client of the Gradium HTTP and WebSocket API.
 
     Used as an async context manager, the client keeps one HTTP session for
@@ -134,7 +134,7 @@ class GradiumRawClient:
     session of its own and closes it when done.
 
     Example:
-        >>> async with GradiumRawClient(api_key=ApiKey("gd_...")) as client:
+        >>> async with GradiumApiClient(api_key=ApiKey("gd_...")) as client:
         ...     credits = await client.get_credits()
         ...     async with client.stream_text_to_speech() as stream:
         ...         await stream.send(tts.SetupRequest(voice_id=VoiceId("...")))
@@ -174,7 +174,7 @@ class GradiumRawClient:
 
     # -- Lifecycle -----------------------------------------------------------
 
-    async def __aenter__(self) -> "GradiumRawClient":
+    async def __aenter__(self) -> "GradiumApiClient":
         if self._session is None:
             self._session = aiohttp.ClientSession()
             self._owns_session = True

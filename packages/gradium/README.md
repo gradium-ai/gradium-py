@@ -5,9 +5,9 @@ text-to-speech, speech-to-text, speech-to-speech, voice cloning and design,
 pronunciation dictionaries, usage. Full documentation:
 [docs.gradium.ai](https://docs.gradium.ai).
 
-`gradium` is built on [`gradium-raw`](https://pypi.org/project/gradium-raw/),
+`gradium` is built on [`gradium-api`](https://pypi.org/project/gradium-api/),
 which mirrors the HTTP and WebSocket API one to one. It is installed with it,
-and available as `client.raw` for the endpoints this package does not wrap.
+and available as `client.api` for the endpoints this package does not wrap.
 
 ## Installation
 
@@ -102,5 +102,5 @@ instead of dictionaries. See the
 ## Links
 
 - Documentation: [docs.gradium.ai](https://docs.gradium.ai)
-- Raw client: [`gradium-raw`](https://pypi.org/project/gradium-raw/)
+- API client: [`gradium-api`](https://pypi.org/project/gradium-api/)
 - Source and examples: [github.com/gradium-ai/gradium-py](https://github.com/gradium-ai/gradium-py)

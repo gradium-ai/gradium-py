@@ -25,15 +25,15 @@ from typing import Any, TypeAlias
 import numpy as np
 import numpy.typing as npt
 
-from gradium_raw import UNSET, Unset, decode_audio, encode_audio, s2s, stt, tts
-from gradium_raw.messages import (
+from gradium_api import UNSET, Unset, decode_audio, encode_audio, s2s, stt, tts
+from gradium_api.messages import (
     AudioRequest,
     AudioResponse,
     EndOfStreamRequest,
     SpokenTextResponse,
     UnknownResponse,
 )
-from gradium_raw.types import (
+from gradium_api.types import (
     AudioFormat,
     ClientReqId,
     Frames,

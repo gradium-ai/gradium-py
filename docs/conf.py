@@ -9,7 +9,7 @@ import sys
 # Read the Docs only installs docs/requirements.txt, not the packages: autodoc
 # imports them straight from their source directories.
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-for source in ("packages/gradium-raw/src", "packages/gradium/src"):
+for source in ("packages/gradium-api/src", "packages/gradium/src"):
     sys.path.insert(0, str(ROOT / source))
 
 # -- Project information -----------------------------------------------------

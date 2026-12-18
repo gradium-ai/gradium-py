@@ -1,4 +1,4 @@
-# gradium-raw
+# gradium-api
 
 Low-level Python bindings for the [Gradium](https://gradium.ai) Voice AI HTTP
 and WebSocket API. Full documentation:
@@ -6,9 +6,9 @@ and WebSocket API. Full documentation:
 
 The package stays as close as possible to the API reference:
 
-- One method of `GradiumRawClient` per endpoint, named after the operation.
+- One method of `GradiumApiClient` per endpoint, named after the operation.
 - One frozen dataclass per request, message and response, with the fields of
-  the API. The scalars are `NewType`s from `gradium_raw.types`.
+  the API. The scalars are `NewType`s from `gradium_api.types`.
 - No client-side validation and no retries: the server judges every request.
   Fields you leave out are `UNSET` and are not sent, `None` is sent as `null`,
   and `extra` carries the fields this package does not know yet.
@@ -20,11 +20,11 @@ package.
 ## Installation
 
 ```bash
-pip install gradium-raw
+pip install gradium-api
 ```
 
 Create an API key at [gradium.ai](https://gradium.ai). The examples below read
-it from `GRADIUM_API_KEY`; the raw client takes it as `api_key` and does not
+it from `GRADIUM_API_KEY`; the API client takes it as `api_key` and does not
 look at the environment itself.
 
 ```bash
@@ -37,13 +37,13 @@ export GRADIUM_API_KEY=gd_...
 import asyncio
 import os
 
-from gradium_raw import GradiumRawClient, decode_audio, tts
-from gradium_raw.types import ApiKey, AudioFormat, VoiceId
+from gradium_api import GradiumApiClient, decode_audio, tts
+from gradium_api.types import ApiKey, AudioFormat, VoiceId
 
 
 async def main():
     api_key = ApiKey(os.environ["GRADIUM_API_KEY"])
-    async with GradiumRawClient(api_key=api_key) as client:
+    async with GradiumApiClient(api_key=api_key) as client:
         async with client.stream_text_to_speech() as stream:
             await stream.send(
                 tts.SetupRequest(
@@ -75,14 +75,14 @@ decide when the exchange is over.
 import asyncio
 import os
 
-from gradium_raw import ApiError, GradiumRawClient
-from gradium_raw.schemas import GetVoicesQuery
-from gradium_raw.types import ApiKey, Count
+from gradium_api import ApiError, GradiumApiClient
+from gradium_api.schemas import GetVoicesQuery
+from gradium_api.types import ApiKey, Count
 
 
 async def main():
     api_key = ApiKey(os.environ["GRADIUM_API_KEY"])
-    async with GradiumRawClient(api_key=api_key) as client:
+    async with GradiumApiClient(api_key=api_key) as client:
         credits = await client.get_credits()
         print(credits.remaining_credits)
 

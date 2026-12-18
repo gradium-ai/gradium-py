@@ -13,18 +13,18 @@ This repository holds two packages, released together at the same version.
 | Package | Import | What it is |
 | :--- | :--- | :--- |
 | [`gradium`](packages/gradium) | `gradium` | The client most applications want. Buffered, streamed and realtime speech requests, audio as bytes or NumPy arrays, errors as exceptions, and the `gradium` command. |
-| [`gradium-raw`](packages/gradium-raw) | `gradium_raw` | A thin layer over the HTTP and WebSocket API: one method per endpoint, one dataclass per message, the names and fields of the API reference. Validates nothing and keeps no state. |
+| [`gradium-api`](packages/gradium-api) | `gradium_api` | A thin layer over the HTTP and WebSocket API: one method per endpoint, one dataclass per message, the names and fields of the API reference. Validates nothing and keeps no state. |
 
 Pick `gradium` unless you want to see and control exactly what goes over the
 wire, for instance to build your own client on top. `gradium` depends on
-`gradium-raw` and exposes it as `client.raw`, so you never have to choose
+`gradium-api` and exposes it as `client.api`, so you never have to choose
 upfront: every endpoint `GradiumClient` does not wrap is one attribute away.
 
 ## Installation
 
 ```bash
-pip install gradium       # the client, and gradium-raw with it
-pip install gradium-raw   # only the raw client
+pip install gradium       # the client, and gradium-api with it
+pip install gradium-api   # only the API client
 ```
 
 ## Text-to-speech with `gradium`
@@ -52,19 +52,19 @@ async def main():
 asyncio.run(main())
 ```
 
-## Text-to-speech with `gradium-raw`
+## Text-to-speech with `gradium-api`
 
 ```python
 import asyncio
 import os
 
-from gradium_raw import GradiumRawClient, decode_audio, tts
-from gradium_raw.types import ApiKey, AudioFormat, VoiceId
+from gradium_api import GradiumApiClient, decode_audio, tts
+from gradium_api.types import ApiKey, AudioFormat, VoiceId
 
 
 async def main():
     api_key = ApiKey(os.environ["GRADIUM_API_KEY"])
-    async with GradiumRawClient(api_key=api_key) as client:
+    async with GradiumApiClient(api_key=api_key) as client:
         async with client.stream_text_to_speech() as stream:
             await stream.send(
                 tts.SetupRequest(
@@ -116,7 +116,7 @@ Run `uvx gradium --help` for all the options. The API key is read from
   `tts_streaming.py`, `stt_streaming.py`, `s2s_streaming.py`,
   `voice_designer.py`, and `self_hosted/example_tts.py` for a self-hosted
   deployment.
-- [`examples/raw/`](examples/raw) uses `gradium-raw`: `tts_streaming.py`,
+- [`examples/api/`](examples/api) uses `gradium-api`: `tts_streaming.py`,
   `stt_streaming.py`, `s2s_streaming.py`, `voices.py` and `temp_token.py`.
 - The [Google Colab notebook](notebooks/gradium_example_eu.ipynb) runs the
   client against the live API.
@@ -138,7 +138,7 @@ uv run --with sphn examples/stt_streaming.py \
 ## Development
 
 The repository is a [uv](https://docs.astral.sh/uv/) workspace: the two
-packages live in `packages/gradium` and `packages/gradium-raw`, and `uv sync`
+packages live in `packages/gradium` and `packages/gradium-api`, and `uv sync`
 installs both in editable mode with the development tools.
 
 ```bash

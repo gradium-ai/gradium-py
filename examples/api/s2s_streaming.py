@@ -1,6 +1,6 @@
 """Speech-to-speech on the WebSocket, message by message.
 
-    uv run examples/raw/s2s_streaming.py --audio speech.wav \
+    uv run examples/api/s2s_streaming.py --audio speech.wav \
         --model-name s2s-translate --stt-model-name stt-translate \
         --target-language fr
 
@@ -16,8 +16,8 @@ import json
 import os
 import wave
 
-from gradium_raw import GradiumRawClient, decode_audio, encode_audio, s2s
-from gradium_raw.types import (
+from gradium_api import GradiumApiClient, decode_audio, encode_audio, s2s
+from gradium_api.types import (
     ApiKey,
     AudioFormat,
     BaseUrl,
@@ -30,7 +30,9 @@ CHUNK_BYTES = 4096
 
 
 async def main() -> None:
-    parser = argparse.ArgumentParser(description="Raw speech-to-speech")
+    parser = argparse.ArgumentParser(
+        description="Speech-to-speech with gradium-api"
+    )
     parser.add_argument("--url", default="https://api.gradium.ai/api/")
     parser.add_argument(
         "--api-key",
@@ -55,7 +57,7 @@ async def main() -> None:
 
     output = bytearray()
     sample_rate = 0
-    async with GradiumRawClient(
+    async with GradiumApiClient(
         api_key=ApiKey(args.api_key), base_url=BaseUrl(args.url)
     ) as client:
         async with client.stream_speech_to_speech() as stream:

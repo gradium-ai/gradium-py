@@ -2,8 +2,8 @@
 =====================
 
 The reference of the high-level package. The data structures of the API
-(setups, responses, ``schemas``, ``types``) belong to ``gradium-raw`` and are
-listed in :doc:`raw_api`: ``gradium`` re-exports them as ``gradium.schemas`` and
+(setups, responses, ``schemas``, ``types``) belong to ``gradium-api`` and are
+listed in :doc:`gradium_api`: ``gradium`` re-exports them as ``gradium.schemas`` and
 ``gradium.types``.
 
 GradiumClient
@@ -23,11 +23,11 @@ and a realtime form (``tts_realtime``, ``stt_realtime``, ``s2s_realtime``).
 Setups
 ~~~~~~
 
-The setups are the request dataclasses of ``gradium-raw``, under another name:
+The setups are the request dataclasses of ``gradium-api``, under another name:
 
-* ``gradium.TTSSetup`` is :class:`gradium_raw.tts.SetupRequest`
-* ``gradium.STTSetup`` is :class:`gradium_raw.stt.SetupRequest`
-* ``gradium.S2SSetup`` is :class:`gradium_raw.s2s.SetupRequest`
+* ``gradium.TTSSetup`` is :class:`gradium_api.tts.SetupRequest`
+* ``gradium.STTSetup`` is :class:`gradium_api.stt.SetupRequest`
+* ``gradium.S2SSetup`` is :class:`gradium_api.s2s.SetupRequest`
 
 Streams and Results
 ~~~~~~~~~~~~~~~~~~~
@@ -58,4 +58,4 @@ Errors
    :show-inheritance:
 
 ``gradium.ApiError`` and ``gradium.DecodeError`` are the errors of
-``gradium-raw``, see :doc:`raw_api`.
+``gradium-api``, see :doc:`gradium_api`.

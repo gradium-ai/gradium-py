@@ -10,7 +10,7 @@ tracking. It ships as two packages.
    requests, audio as bytes or NumPy arrays, errors as exceptions, and the
    ``gradium`` command line tool.
 
-``gradium-raw``
+``gradium-api``
    A thin layer over the HTTP and WebSocket API, one method per endpoint and
    one dataclass per message, with the names and fields of the API reference.
    It validates nothing and keeps no state. ``gradium`` is built on it, and
@@ -24,11 +24,11 @@ Installation
 
    pip install gradium
 
-This installs ``gradium-raw`` too. To get only the raw client:
+This installs ``gradium-api`` too. To get only the API client:
 
 .. code-block:: bash
 
-   pip install gradium-raw
+   pip install gradium-api
 
 Quick Example
 -------------
@@ -90,7 +90,7 @@ earlier, :doc:`migration` lists what changed.
    :caption: Reference
 
    api
-   raw_api
+   gradium_api
 
 Links
 -----

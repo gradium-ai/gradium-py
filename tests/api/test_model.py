@@ -2,8 +2,8 @@
 
 import pytest
 
-from gradium_raw import DecodeError, decode, encode, schemas, stt, tts
-from gradium_raw.types import (
+from gradium_api import DecodeError, decode, encode, schemas, stt, tts
+from gradium_api.types import (
     Credits,
     JsonEncoded,
     LanguageCode,

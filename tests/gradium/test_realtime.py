@@ -16,7 +16,7 @@ from gradium import (
     TTSSetup,
 )
 from gradium.types import AudioFormat, ClientReqId, FlushId, Seconds, VoiceId
-from gradium_raw import stt, tts
+from gradium_api import stt, tts
 from gradium_testing.fake_api import FakeApi, FakeSocket, pcm_base64
 from gradium_testing.messages import END_OF_STREAM, LOG, STT_READY, TTS_READY
 

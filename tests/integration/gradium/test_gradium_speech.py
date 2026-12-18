@@ -22,7 +22,7 @@ from gradium.types import (
     ModelName,
     VoiceId,
 )
-from gradium_raw import stt, tts
+from gradium_api import stt, tts
 
 ENGLISH = {"language": "en"}
 

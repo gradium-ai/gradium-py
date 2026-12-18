@@ -64,7 +64,7 @@ def test_api_key_comes_from_the_environment(monkeypatch: pytest.MonkeyPatch):
 
     client = GradiumClient()
 
-    assert client.raw._headers["x-api-key"] == "gd_from_env"
+    assert client.api._headers["x-api-key"] == "gd_from_env"
 
 
 def test_missing_api_key_is_reported_at_construction(

@@ -3,7 +3,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "gradium-raw"
+name = "gradium-api"
 dynamic = ["version"]
 description = "Low level Python bindings for the Gradium HTTP and WebSocket API"
 readme = "README.md"
@@ -31,7 +31,7 @@ Repository = "https://github.com/gradium-ai/gradium-py"
 Documentation = "https://docs.gradium.ai"
 
 [tool.hatch.version]
-path = "src/gradium_raw/version.py"
+path = "src/gradium_api/version.py"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/gradium_raw"]
+packages = ["src/gradium_api"]

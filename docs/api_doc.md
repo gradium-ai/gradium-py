@@ -20,9 +20,9 @@ pip install gradium
 ```
 
 This installs two packages: `gradium`, the client documented on this page, and
-`gradium-raw`, which `gradium` is built on. Install `gradium-raw` alone if you
+`gradium-api`, which `gradium` is built on. Install `gradium-api` alone if you
 want a thin client that mirrors the HTTP and WebSocket API one to one, see
-[the raw client](raw_api.rst).
+[the API client](gradium_api.rst).
 
 ## Quick Start
 
@@ -1105,7 +1105,7 @@ The STT stream returns different types of messages:
 - **VAD Messages** (`step`): Provide Voice Activity Detection information to determine
   when the speaker has finished speaking.
 
-`stream.iter_events()` yields all of them, as dataclasses of `gradium_raw.stt`:
+`stream.iter_events()` yields all of them, as dataclasses of `gradium_api.stt`:
 
 ```python
 from gradium import stt
@@ -1212,11 +1212,11 @@ print(verdict.generated_by_gradium, verdict.confidence)
 ## Other Endpoints
 
 `GradiumClient` wraps the endpoints most applications use. The others are on
-`client.raw`, a [`GradiumRawClient`](raw_api.rst) with one method per endpoint.
+`client.api`, a [`GradiumApiClient`](gradium_api.rst) with one method per endpoint.
 For instance, to hand a short-lived token to a browser so that it can open a
 WebSocket without your API key:
 
 ```python
-token = await client.raw.generate_temp_token()
+token = await client.api.generate_temp_token()
 print(token.token, token.expires_at)
 ```

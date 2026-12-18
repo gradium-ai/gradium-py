@@ -1,7 +1,7 @@
 """Low level Python bindings for the Gradium API.
 
 This package stays as close as possible to the HTTP and WebSocket API: one
-method per endpoint on `GradiumRawClient`, one dataclass per request, message
+method per endpoint on `GradiumApiClient`, one dataclass per request, message
 and response, with the names and the fields of the API reference.
 
 It makes no assumption about what the server accepts. Nothing is validated
@@ -15,11 +15,11 @@ Modules:
 
 Example:
     >>> import asyncio
-    >>> from gradium_raw import GradiumRawClient, decode_audio, tts
-    >>> from gradium_raw.types import ApiKey, AudioFormat, VoiceId
+    >>> from gradium_api import GradiumApiClient, decode_audio, tts
+    >>> from gradium_api.types import ApiKey, AudioFormat, VoiceId
     >>>
     >>> async def main():
-    ...     async with GradiumRawClient(api_key=ApiKey("gd_...")) as client:
+    ...     async with GradiumApiClient(api_key=ApiKey("gd_...")) as client:
     ...         async with client.stream_text_to_speech() as stream:
     ...             await stream.send(
     ...                 tts.SetupRequest(
@@ -42,8 +42,8 @@ Example:
 from . import s2s, schemas, stt, tts, types
 from ._model import UNSET, Request, Response, Unset, decode, encode
 from .audio import decode_audio, encode_audio
-from .client import API_SOURCE, DEFAULT_BASE_URL, GradiumRawClient
-from .errors import ApiError, DecodeError, GradiumRawError, WebSocketError
+from .client import API_SOURCE, DEFAULT_BASE_URL, GradiumApiClient
+from .errors import ApiError, DecodeError, GradiumApiError, WebSocketError
 from .streams import HttpStream, WebSocketStream
 from .version import __version__
 
@@ -53,8 +53,8 @@ __all__ = [
     "UNSET",
     "ApiError",
     "DecodeError",
-    "GradiumRawClient",
-    "GradiumRawError",
+    "GradiumApiClient",
+    "GradiumApiError",
     "HttpStream",
     "Request",
     "Response",
