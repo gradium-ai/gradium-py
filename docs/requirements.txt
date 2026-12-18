@@ -6,4 +6,4 @@ furo>=2024.1.29
 
 # Project dependencies needed for autodoc
 aiohttp>=3.8.0
-numpy>=1.20.0
+numpy>=1.22.0

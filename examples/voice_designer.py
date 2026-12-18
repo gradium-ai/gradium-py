@@ -1,29 +1,23 @@
-#!/usr/bin/env python3
-# /// script
-# requires-python = ">=3.10"
-# dependencies = [
-#   "gradium",
-# ]
-# ///
-"""
-Example script demonstrating the voice designer flow.
+"""Voice designer: make voices from a text description.
 
-This script:
-1. Generates a few draft voices from a text prompt
-2. Waits for the drafts to be computed
-3. Renders a short preview of each draft to a wav file
-4. Optionally promotes one draft to a permanent voice
+Generates draft voices from a prompt, waits for them, writes a short preview of
+each to a wav file and optionally keeps one as a permanent voice.
+
+    uv run examples/voice_designer.py --prompt "A calm, low voice" --promote 0
+
+The API key is read from `GRADIUM_API_KEY` unless `--api-key` is given.
 """
 
 import argparse
 import asyncio
 import pathlib
 
-import gradium
+from gradium import GradiumClient
+from gradium.types import ApiKey, BaseUrl, Count, LanguageCode
 
 
-async def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Design a voice")
     parser.add_argument(
         "--prompt",
         default="A deep, warm male voice with a slight British accent",
@@ -33,7 +27,7 @@ async def main():
         "--language", default="en", help="Voice language: en, fr, es, pt, de"
     )
     parser.add_argument(
-        "--n-samples", type=int, default=2, help="Number of drafts (1-5)"
+        "--n-samples", type=int, default=2, help="Number of drafts"
     )
     parser.add_argument(
         "--text",
@@ -49,45 +43,50 @@ async def main():
     parser.add_argument(
         "--promote",
         type=int,
-        default=None,
         metavar="INDEX",
-        help="Index of the draft to promote to a permanent voice",
+        help="Index of the draft to keep as a permanent voice",
     )
     parser.add_argument(
-        "--name", default="Designed voice", help="Name of the promoted voice"
+        "--name", default="Designed voice", help="Name of the kept voice"
     )
     parser.add_argument(
-        "--api-key", default=None, help="API key (default: GRADIUM_API_KEY)"
+        "--api-key", help="API key (defaults to $GRADIUM_API_KEY)"
     )
-    parser.add_argument(
-        "--base-url", default="https://api.gradium.ai/api", help="API base URL"
-    )
-    args = parser.parse_args()
+    parser.add_argument("--base-url", default="https://api.gradium.ai/api")
+    return parser.parse_args()
 
-    client = gradium.GradiumClient(base_url=args.base_url, api_key=args.api_key)
 
-    print(f"Generating {args.n_samples} draft(s) for: {args.prompt!r}")
-    drafts = await client.voice_generate(
-        args.prompt,
-        language=args.language,
-        n_samples=args.n_samples,
-        wait=True,
-    )
-    embeddings = drafts["embeddings"]
+async def main() -> None:
+    args = parse_args()
 
-    args.out_dir.mkdir(parents=True, exist_ok=True)
-    for index, draft in enumerate(embeddings):
-        embedding_id = draft["embedding_id"]
-        preview = await client.voice_tts(embedding_id, args.text)
-        out = args.out_dir / f"draft_{index}_{embedding_id}.wav"
-        out.write_bytes(preview.raw_data)
-        expires = draft["expires_at"]
-        print(f"[{index}] {embedding_id} -> {out} (expires {expires})")
+    async with GradiumClient(
+        base_url=BaseUrl(args.base_url),
+        api_key=ApiKey(args.api_key) if args.api_key else None,
+    ) as client:
+        print(f"Generating {args.n_samples} draft(s) for: {args.prompt!r}")
+        drafts = await client.voice_generate(
+            args.prompt,
+            language=LanguageCode(args.language),
+            n_samples=Count(args.n_samples),
+        )
+        ids = [draft.embedding_id for draft in drafts]
+        await client.voice_embedding_wait(ids)
 
-    if args.promote is not None:
-        embedding_id = embeddings[args.promote]["embedding_id"]
-        voice = await client.voice_from_embedding(embedding_id, name=args.name)
-        print(f"Promoted draft {args.promote} to voice {voice['uid']}")
+        args.out_dir.mkdir(parents=True, exist_ok=True)
+        for index, draft in enumerate(drafts):
+            preview = await client.voice_tts(draft.embedding_id, args.text)
+            out = args.out_dir / f"draft_{index}_{draft.embedding_id}.wav"
+            out.write_bytes(preview.raw_data)
+            print(
+                f"[{index}] {draft.embedding_id} -> {out}"
+                f" (expires {draft.expires_at})"
+            )
+
+        if args.promote is not None:
+            voice = await client.voice_from_embedding(
+                ids[args.promote], name=args.name
+            )
+            print(f"Kept draft {args.promote} as voice {voice.uid}")
 
 
 if __name__ == "__main__":
