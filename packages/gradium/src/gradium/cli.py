@@ -15,9 +15,8 @@ from collections.abc import AsyncIterator, Sequence
 
 import aiohttp
 
-from gradium_api import UNSET, GradiumApiError
-
 from . import audio as audio_lib
+from .api import UNSET, GradiumApiError
 from .client import API_KEY_ENV, DEFAULT_BASE_URL, GradiumClient
 from .errors import GradiumError
 from .speech import STTSetup, TTSSetup

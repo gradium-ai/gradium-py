@@ -8,7 +8,9 @@ from collections.abc import Mapping, Sequence
 
 import aiohttp
 
-from gradium_api import (
+from . import speech
+from ._exchange import Exchange
+from .api import (
     UNSET,
     GradiumApiClient,
     Unset,
@@ -17,13 +19,13 @@ from gradium_api import (
     stt,
     tts,
 )
-from gradium_api.client import (
+from .api.client import (
     DEFAULT_BASE_URL,
     SPEECH_ASR_PATH,
     SPEECH_S2S_PATH,
     SPEECH_TTS_PATH,
 )
-from gradium_api.types import (
+from .api.types import (
     Accent,
     ApiKey,
     ApiSource,
@@ -45,9 +47,6 @@ from gradium_api.types import (
     UrlPath,
     VoiceId,
 )
-
-from . import speech
-from ._exchange import Exchange
 from .realtime import S2SRealtime, STTRealtime, TTSRealtime
 from .speech import (
     AudioStreamInput,

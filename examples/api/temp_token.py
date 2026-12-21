@@ -12,8 +12,8 @@ import argparse
 import asyncio
 import os
 
-from gradium_api import GradiumApiClient, decode_audio, tts
-from gradium_api.types import ApiKey, AudioFormat, BaseUrl, VoiceId
+from gradium.api import GradiumApiClient, decode_audio, tts
+from gradium.api.types import ApiKey, AudioFormat, BaseUrl, VoiceId
 
 
 async def main() -> None:

@@ -23,8 +23,7 @@ classifiers = [
     "Programming Language :: Python :: 3.14",
     "Typing :: Typed",
 ]
-# gradium and gradium-api are released together, at the same version.
-dependencies = ["gradium-api==0.7.0", "numpy>=1.22.0"]
+dependencies = ["aiohttp>=3.8.0", "multidict>=4.5", "numpy>=1.22.0"]
 
 [project.scripts]
 gradium = "gradium.cli:main"

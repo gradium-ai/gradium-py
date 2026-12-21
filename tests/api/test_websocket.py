@@ -2,7 +2,7 @@
 
 import pytest
 
-from gradium_api import (
+from gradium.api import (
     DecodeError,
     GradiumApiClient,
     decode_audio,
@@ -11,7 +11,7 @@ from gradium_api import (
     stt,
     tts,
 )
-from gradium_api.types import (
+from gradium.api.types import (
     ApiKey,
     AudioFormat,
     BaseUrl,

@@ -1,12 +1,13 @@
-"""Low level Python bindings for the Gradium API.
+"""The HTTP and WebSocket API of Gradium, endpoint by endpoint.
 
-This package stays as close as possible to the HTTP and WebSocket API: one
+This subpackage stays as close as possible to the HTTP and WebSocket API: one
 method per endpoint on `GradiumApiClient`, one dataclass per request, message
 and response, with the names and the fields of the API reference.
 
 It makes no assumption about what the server accepts. Nothing is validated
-before it is sent, and the fields this package does not know yet go through
-`extra`. Use the `gradium` package for a higher level client.
+before it is sent, and the fields this subpackage does not know yet go through
+`extra`. `gradium.GradiumClient` is the higher level client built on it, and
+exposes a `GradiumApiClient` as `GradiumClient.api`.
 
 Modules:
     schemas: Requests and responses of the HTTP endpoints.
@@ -15,8 +16,8 @@ Modules:
 
 Example:
     >>> import asyncio
-    >>> from gradium_api import GradiumApiClient, decode_audio, tts
-    >>> from gradium_api.types import ApiKey, AudioFormat, VoiceId
+    >>> from gradium.api import GradiumApiClient, decode_audio, tts
+    >>> from gradium.api.types import ApiKey, AudioFormat, VoiceId
     >>>
     >>> async def main():
     ...     async with GradiumApiClient(api_key=ApiKey("gd_...")) as client:
@@ -45,7 +46,6 @@ from .audio import decode_audio, encode_audio
 from .client import API_SOURCE, DEFAULT_BASE_URL, GradiumApiClient
 from .errors import ApiError, DecodeError, GradiumApiError, WebSocketError
 from .streams import HttpStream, WebSocketStream
-from .version import __version__
 
 __all__ = [
     "API_SOURCE",
@@ -61,7 +61,6 @@ __all__ = [
     "Unset",
     "WebSocketError",
     "WebSocketStream",
-    "__version__",
     "decode",
     "decode_audio",
     "encode",

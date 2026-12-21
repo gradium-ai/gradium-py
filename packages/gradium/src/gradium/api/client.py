@@ -16,6 +16,7 @@ from typing import Any, TypeVar
 
 import aiohttp
 
+from ..version import __version__
 from . import s2s, schemas, stt, tts
 from ._model import UNSET, Request, decode, encode
 from .errors import ApiError
@@ -33,7 +34,6 @@ from .types import (
     UrlPath,
     VoiceId,
 )
-from .version import __version__
 
 DEFAULT_BASE_URL = BaseUrl("https://api.gradium.ai/api/")
 API_SOURCE = ApiSource(f"python-api-client/{__version__}")

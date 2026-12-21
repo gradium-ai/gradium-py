@@ -6,11 +6,10 @@
 import pathlib
 import sys
 
-# Read the Docs only installs docs/requirements.txt, not the packages: autodoc
-# imports them straight from their source directories.
+# Read the Docs only installs docs/requirements.txt, not the package: autodoc
+# imports it straight from its source directory.
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-for source in ("packages/gradium-api/src", "packages/gradium/src"):
-    sys.path.insert(0, str(ROOT / source))
+sys.path.insert(0, str(ROOT / "packages/gradium/src"))
 
 # -- Project information -----------------------------------------------------
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#project-information
@@ -19,7 +18,6 @@ project = "Gradium"
 copyright = "2025, Gradium AI"
 author = "Gradium AI"
 
-# Both packages are released at the same version.
 from gradium.version import __version__
 
 version = __version__

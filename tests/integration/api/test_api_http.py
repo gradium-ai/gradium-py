@@ -1,4 +1,4 @@
-"""The HTTP endpoints of the live API, through `gradium_api`.
+"""The HTTP endpoints of the live API, through `gradium.api`.
 
 Every test here also checks the contract the dataclasses encode: a response
 that lacks a documented field fails to decode.
@@ -15,8 +15,8 @@ from integration.conftest import (
     words,
 )
 
-from gradium_api import ApiError, GradiumApiClient, schemas, stt, tts
-from gradium_api.types import (
+from gradium.api import ApiError, GradiumApiClient, schemas, stt, tts
+from gradium.api.types import (
     ApiKey,
     AudioFormat,
     BaseUrl,

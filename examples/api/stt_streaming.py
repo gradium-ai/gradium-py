@@ -13,8 +13,8 @@ import asyncio
 import json
 import os
 
-from gradium_api import GradiumApiClient, encode_audio, stt
-from gradium_api.types import (
+from gradium.api import GradiumApiClient, encode_audio, stt
+from gradium.api.types import (
     ApiKey,
     AudioFormat,
     BaseUrl,
@@ -26,7 +26,7 @@ CHUNK_BYTES = 4096
 
 async def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Speech-to-text with gradium-api"
+        description="Speech-to-text with gradium.api"
     )
     parser.add_argument("--url", default="https://api.gradium.ai/api/")
     parser.add_argument(

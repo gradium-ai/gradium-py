@@ -1,23 +1,23 @@
-``gradium_api`` Reference
+``gradium.api`` Reference
 =========================
 
-``gradium-api`` mirrors the HTTP and WebSocket API of Gradium. Install it on
-its own with ``pip install gradium-api`` when you want exactly what goes over
-the wire, or reach it from the high-level client as ``client.api``.
+``gradium.api`` mirrors the HTTP and WebSocket API of Gradium. Import it when
+you want exactly what goes over the wire, or reach it from the high-level
+client as ``client.api``.
 
-The package holds to a few rules:
+The subpackage holds to a few rules:
 
-* One method of :class:`~gradium_api.GradiumApiClient` per endpoint, named
+* One method of :class:`~gradium.api.GradiumApiClient` per endpoint, named
   after the operation of the API reference.
 * One frozen dataclass per request, message and response, with the names and
   fields of the API.
 * The scalars that mean something are ``NewType`` wrappers from
-  :mod:`gradium_api.types`. Plain values work at runtime, a type checker asks
+  :mod:`gradium.api.types`. Plain values work at runtime, a type checker asks
   for the wrapper.
 * Nothing is validated before it is sent: the server judges every request.
-* A request field left out is :data:`~gradium_api.UNSET` and is not sent.
+* A request field left out is :data:`~gradium.api.UNSET` and is not sent.
   ``None`` is sent as ``null``. The ``extra`` field of a request carries keys
-  this package does not know, and the ``extra`` of a response holds the ones
+  this subpackage does not know, and the ``extra`` of a response holds the ones
   the server added since.
 
 Example
@@ -27,8 +27,8 @@ Example
 
    import asyncio
 
-   from gradium_api import GradiumApiClient, decode_audio, tts
-   from gradium_api.types import ApiKey, AudioFormat, VoiceId
+   from gradium.api import GradiumApiClient, decode_audio, tts
+   from gradium.api.types import ApiKey, AudioFormat, VoiceId
 
 
    async def main():
@@ -61,46 +61,46 @@ Example
 Client
 ------
 
-.. autoclass:: gradium_api.GradiumApiClient
+.. autoclass:: gradium.api.GradiumApiClient
    :members:
    :special-members: __init__
 
 Streams
 -------
 
-.. automodule:: gradium_api.streams
+.. automodule:: gradium.api.streams
    :members: WebSocketStream, HttpStream
 
 Request Markers and Audio
 -------------------------
 
-.. autodata:: gradium_api.UNSET
+.. autodata:: gradium.api.UNSET
    :no-value:
 
-.. autoclass:: gradium_api.Unset
+.. autoclass:: gradium.api.Unset
 
-.. autofunction:: gradium_api.encode_audio
+.. autofunction:: gradium.api.encode_audio
 
-.. autofunction:: gradium_api.decode_audio
+.. autofunction:: gradium.api.decode_audio
 
 Text-to-Speech Messages
 -----------------------
 
-.. automodule:: gradium_api.tts
+.. automodule:: gradium.api.tts
    :members: SetupRequest, TextRequest, PostRequest, ReadyResponse, FlushedResponse
    :no-undoc-members:
 
 Speech-to-Text Messages
 -----------------------
 
-.. automodule:: gradium_api.stt
+.. automodule:: gradium.api.stt
    :members: SetupRequest, FlushRequest, ReadyResponse, TextResponse, EndTextResponse, StepResponse, VadPrediction, FlushedResponse
    :no-undoc-members:
 
 Speech-to-Speech Messages
 -------------------------
 
-.. automodule:: gradium_api.s2s
+.. automodule:: gradium.api.s2s
    :members: SetupRequest, ReadyResponse
    :no-undoc-members:
 
@@ -108,29 +108,29 @@ Messages Shared by the Speech Endpoints
 ---------------------------------------
 
 The audio, log, error and end-of-stream messages are the same on every speech
-endpoint. They are also available from :mod:`gradium_api.tts`,
-:mod:`gradium_api.stt` and :mod:`gradium_api.s2s`.
+endpoint. They are also available from :mod:`gradium.api.tts`,
+:mod:`gradium.api.stt` and :mod:`gradium.api.s2s`.
 
-.. automodule:: gradium_api.messages
+.. automodule:: gradium.api.messages
    :members: AudioRequest, EndOfStreamRequest, AudioResponse, SpokenTextResponse, LogResponse, ErrorResponse, EndOfStreamResponse, UnknownResponse
    :no-undoc-members:
 
 HTTP Endpoint Schemas
 ---------------------
 
-.. automodule:: gradium_api.schemas
+.. automodule:: gradium.api.schemas
    :members:
    :no-undoc-members:
 
 Types
 -----
 
-.. automodule:: gradium_api.types
+.. automodule:: gradium.api.types
    :members:
 
 Errors
 ------
 
-.. automodule:: gradium_api.errors
+.. automodule:: gradium.api.errors
    :members:
    :show-inheritance:

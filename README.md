@@ -6,25 +6,25 @@ documentation is at [docs.gradium.ai](https://docs.gradium.ai).
 
 <a target="_blank" href="https://colab.research.google.com/github/gradium-ai/gradium-py/blob/main/notebooks/gradium_example_eu.ipynb"><img src="https://colab.research.google.com/assets/colab-badge.svg" alt="Open In Colab"/></a>
 
-## Two packages
+## Two layers
 
-This repository holds two packages, released together at the same version.
+The [`gradium`](packages/gradium) package has two layers.
 
-| Package | Import | What it is |
-| :--- | :--- | :--- |
-| [`gradium`](packages/gradium) | `gradium` | The client most applications want. Buffered, streamed and realtime speech requests, audio as bytes or NumPy arrays, errors as exceptions, and the `gradium` command. |
-| [`gradium-api`](packages/gradium-api) | `gradium_api` | A thin layer over the HTTP and WebSocket API: one method per endpoint, one dataclass per message, the names and fields of the API reference. Validates nothing and keeps no state. |
+| Import | What it is |
+| :--- | :--- |
+| `gradium` | The client most applications want. Buffered, streamed and realtime speech requests, audio as bytes or NumPy arrays, errors as exceptions, and the `gradium` command. |
+| `gradium.api` | A thin layer over the HTTP and WebSocket API: one method per endpoint, one dataclass per message, the names and fields of the API reference. Validates nothing and keeps no state. |
 
-Pick `gradium` unless you want to see and control exactly what goes over the
-wire, for instance to build your own client on top. `gradium` depends on
-`gradium-api` and exposes it as `client.api`, so you never have to choose
-upfront: every endpoint `GradiumClient` does not wrap is one attribute away.
+Use `gradium` unless you want to see and control exactly what goes over the
+wire, for instance to build your own client on top. `GradiumClient` is built
+on `gradium.api` and exposes its API client as `client.api`, so you never have
+to choose upfront: every endpoint `GradiumClient` does not wrap is one
+attribute away.
 
 ## Installation
 
 ```bash
-pip install gradium       # the client, and gradium-api with it
-pip install gradium-api   # only the API client
+pip install gradium
 ```
 
 ## Text-to-speech with `gradium`
@@ -52,14 +52,14 @@ async def main():
 asyncio.run(main())
 ```
 
-## Text-to-speech with `gradium-api`
+## Text-to-speech with `gradium.api`
 
 ```python
 import asyncio
 import os
 
-from gradium_api import GradiumApiClient, decode_audio, tts
-from gradium_api.types import ApiKey, AudioFormat, VoiceId
+from gradium.api import GradiumApiClient, decode_audio, tts
+from gradium.api.types import ApiKey, AudioFormat, VoiceId
 
 
 async def main():
@@ -116,7 +116,7 @@ Run `uvx gradium --help` for all the options. The API key is read from
   `tts_streaming.py`, `stt_streaming.py`, `s2s_streaming.py`,
   `voice_designer.py`, and `self_hosted/example_tts.py` for a self-hosted
   deployment.
-- [`examples/api/`](examples/api) uses `gradium-api`: `tts_streaming.py`,
+- [`examples/api/`](examples/api) uses `gradium.api`: `tts_streaming.py`,
   `stt_streaming.py`, `s2s_streaming.py`, `voices.py` and `temp_token.py`.
 - The [Google Colab notebook](notebooks/gradium_example_eu.ipynb) runs the
   client against the live API.
@@ -137,20 +137,19 @@ uv run --with sphn examples/stt_streaming.py \
 
 ## Development
 
-The repository is a [uv](https://docs.astral.sh/uv/) workspace: the two
-packages live in `packages/gradium` and `packages/gradium-api`, and `uv sync`
-installs both in editable mode with the development tools.
+The repository is a [uv](https://docs.astral.sh/uv/) workspace: the package
+lives in `packages/gradium`, and `uv sync` installs it in editable mode with
+the development tools.
 
 ```bash
 make format       # ruff format and autofix
 make lint         # ruff format --check, ruff check, ty check
 make test         # unit tests, against a scripted local server
 make integration  # tests against the live API, see below
-make package      # check versions, build sdists and wheels, smoke test them
+make package      # build the sdist and the wheel, smoke test them
 make doc          # build the documentation in docs/_build/html
 ```
 
 `make integration` calls the real API: it needs `GRADIUM_API_KEY` in the
 environment and spends a few credits. Set `GRADIUM_BASE_URL` to test another
-deployment. `make package` leaves the distributions in `dist/` after checking
-that both packages have the same version (`scripts/check_versions.py`).
+deployment. `make package` leaves the distributions in `dist/`.

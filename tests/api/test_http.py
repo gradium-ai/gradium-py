@@ -7,8 +7,8 @@ from typing import Any
 import aiohttp
 import pytest
 
-from gradium_api import ApiError, GradiumApiClient, schemas, stt, tts
-from gradium_api.types import (
+from gradium.api import ApiError, GradiumApiClient, schemas, stt, tts
+from gradium.api.types import (
     Accent,
     ApiKey,
     AudioFormat,

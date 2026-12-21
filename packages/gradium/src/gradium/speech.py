@@ -25,15 +25,17 @@ from typing import Any, TypeAlias
 import numpy as np
 import numpy.typing as npt
 
-from gradium_api import UNSET, Unset, decode_audio, encode_audio, s2s, stt, tts
-from gradium_api.messages import (
+from . import audio as audio_lib
+from ._exchange import Exchange
+from .api import UNSET, Unset, decode_audio, encode_audio, s2s, stt, tts
+from .api.messages import (
     AudioRequest,
     AudioResponse,
     EndOfStreamRequest,
     SpokenTextResponse,
     UnknownResponse,
 )
-from gradium_api.types import (
+from .api.types import (
     AudioFormat,
     ClientReqId,
     Frames,
@@ -44,9 +46,6 @@ from gradium_api.types import (
     Seconds,
     StreamId,
 )
-
-from . import audio as audio_lib
-from ._exchange import Exchange
 
 TTSSetup: TypeAlias = tts.SetupRequest
 """Settings of a text-to-speech request: voice, model, output format."""

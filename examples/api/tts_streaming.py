@@ -12,8 +12,8 @@ import argparse
 import asyncio
 import os
 
-from gradium_api import GradiumApiClient, decode_audio, tts
-from gradium_api.types import (
+from gradium.api import GradiumApiClient, decode_audio, tts
+from gradium.api.types import (
     ApiKey,
     AudioFormat,
     BaseUrl,
@@ -23,7 +23,7 @@ from gradium_api.types import (
 
 async def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Text-to-speech with gradium-api"
+        description="Text-to-speech with gradium.api"
     )
     parser.add_argument("--url", default="https://api.gradium.ai/api/")
     parser.add_argument(

@@ -2,8 +2,8 @@ from collections.abc import AsyncIterator
 
 import pytest
 
-from gradium_api import GradiumApiClient
-from gradium_api.types import ApiKey, BaseUrl
+from gradium.api import GradiumApiClient
+from gradium.api.types import ApiKey, BaseUrl
 from gradium_testing.fake_api import FakeApi
 
 API_KEY = ApiKey("gd_test_key")
