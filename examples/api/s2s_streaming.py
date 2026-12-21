@@ -16,8 +16,8 @@ import json
 import os
 import wave
 
-from gradium_api import GradiumApiClient, decode_audio, encode_audio, s2s
-from gradium_api.types import (
+from gradium.api import GradiumApiClient, decode_audio, encode_audio, s2s
+from gradium.api.types import (
     ApiKey,
     AudioFormat,
     BaseUrl,
@@ -31,7 +31,7 @@ CHUNK_BYTES = 4096
 
 async def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Speech-to-speech with gradium-api"
+        description="Speech-to-speech with gradium.api"
     )
     parser.add_argument("--url", default="https://api.gradium.ai/api/")
     parser.add_argument(

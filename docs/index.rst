@@ -3,18 +3,18 @@ Gradium Python Client
 
 The Gradium Python library is an async client of the Gradium API: speech
 synthesis, speech recognition, speech-to-speech, voice management and usage
-tracking. It ships as two packages.
+tracking. The ``gradium`` package has two layers.
 
 ``gradium``
    The client most applications want. Buffered, streamed and realtime speech
    requests, audio as bytes or NumPy arrays, errors as exceptions, and the
    ``gradium`` command line tool.
 
-``gradium-api``
+``gradium.api``
    A thin layer over the HTTP and WebSocket API, one method per endpoint and
    one dataclass per message, with the names and fields of the API reference.
    It validates nothing and keeps no state. ``gradium`` is built on it, and
-   you can use it alone when you want full control of what goes over the
+   you can use it directly when you want full control of what goes over the
    wire.
 
 Installation
@@ -23,12 +23,6 @@ Installation
 .. code-block:: bash
 
    pip install gradium
-
-This installs ``gradium-api`` too. To get only the API client:
-
-.. code-block:: bash
-
-   pip install gradium-api
 
 Quick Example
 -------------

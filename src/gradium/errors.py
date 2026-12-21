@@ -1,13 +1,13 @@
 """Errors raised by the high level client.
 
-The ones of `gradium_api` still apply underneath and are re-exported here:
+The ones of `gradium.api` still apply underneath and are re-exported here:
 `ApiError` for an HTTP request the server refuses, `DecodeError` for a payload
 that does not have the documented shape, and the errors of aiohttp for
 anything that goes wrong with the connection.
 """
 
-from gradium_api import ApiError, DecodeError
-from gradium_api.types import ClientReqId, CloseCode
+from .api import ApiError, DecodeError
+from .api.types import ClientReqId, CloseCode
 
 __all__ = [
     "ApiError",

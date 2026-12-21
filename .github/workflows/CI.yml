@@ -1,24 +1,20 @@
 name: Publish to PyPI
 
-# Publishes the `gradium-api` and `gradium` packages to PyPI whenever a GitHub
-# Release is published. Uses PyPI Trusted Publishing (OIDC) so no long-lived
-# API token needs to be stored as a secret.
+# Publishes the `gradium` package to PyPI whenever a GitHub Release is
+# published. Uses PyPI Trusted Publishing (OIDC) so no long-lived API token
+# needs to be stored as a secret.
 #
-# One-time setup on PyPI (https://pypi.org/manage/account/publishing/), once
-# for each of the two projects, `gradium` and `gradium-api`:
-#   - Project name:      gradium / gradium-api
+# One-time setup on PyPI (https://pypi.org/manage/account/publishing/):
+#   - Project name:      gradium
 #   - Owner:             gradium-ai
 #   - Repository name:   gradium-py
 #   - Workflow name:     CI.yml
 #   - Environment name:  pypi
 #
 # Release flow:
-#   1. Bump the version in packages/gradium/src/gradium/version.py and in
-#      packages/gradium-api/src/gradium_api/version.py, and the `gradium-api`
-#      pin in packages/gradium/pyproject.toml. The three must agree.
+#   1. Bump the version in src/gradium/version.py.
 #   2. Create a GitHub Release tagged v<version> (e.g. v0.7.0).
-#   3. This workflow builds both packages and uploads them to PyPI,
-#      `gradium-api` first since `gradium` depends on it.
+#   3. This workflow builds the package and uploads it to PyPI.
 
 on:
   release:
@@ -43,28 +39,23 @@ jobs:
       - name: Install dependencies
         run: uv sync --locked
 
-      - name: Verify versions are consistent
-        if: github.event_name != 'release'
-        run: uv run python scripts/check_versions.py
-
-      - name: Verify versions match the release tag
+      - name: Verify the version matches the release tag
         if: github.event_name == 'release'
-        run: uv run python scripts/check_versions.py "${GITHUB_REF_NAME#v}"
-
-      - name: Build sdists and wheels
         run: |
-          uv build --package gradium-api --out-dir dist/gradium-api
-          uv build --package gradium --out-dir dist/gradium
+          version="$(uv run python -c 'import gradium; print(gradium.__version__)')"
+          if [ "$version" != "${GITHUB_REF_NAME#v}" ]; then
+            echo "gradium is at $version, the tag is $GITHUB_REF_NAME" >&2
+            exit 1
+          fi
+
+      - name: Build the sdist and the wheel
+        run: uv build --out-dir dist
 
       - name: Check distribution metadata
-        run: uvx twine check dist/gradium-api/* dist/gradium/*
+        run: uvx twine check dist/*
 
-      - name: Use the wheels as a command and as a dependency
-        run: |
-          mkdir dist/all
-          cp dist/gradium-api/*.whl dist/gradium/*.whl dist/all/
-          scripts/smoke_test_packages.sh dist/all
-          rm -r dist/all
+      - name: Use the wheel as a command and as a dependency
+        run: scripts/smoke_test_packages.sh dist
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
@@ -72,30 +63,9 @@ jobs:
           name: dist
           path: dist/
 
-  publish-api:
-    name: Publish gradium-api to PyPI
-    needs: build
-    runs-on: ubuntu-latest
-    environment:
-      name: pypi
-      url: https://pypi.org/project/gradium-api/
-    permissions:
-      id-token: write # required for Trusted Publishing (OIDC)
-    steps:
-      - name: Download build artifacts
-        uses: actions/download-artifact@v4
-        with:
-          name: dist
-          path: dist/
-
-      - name: Publish to PyPI
-        uses: pypa/gh-action-pypi-publish@release/v1
-        with:
-          packages-dir: dist/gradium-api/
-
   publish:
     name: Publish gradium to PyPI
-    needs: publish-api
+    needs: build
     runs-on: ubuntu-latest
     environment:
       name: pypi
@@ -112,4 +82,4 @@ jobs:
       - name: Publish to PyPI
         uses: pypa/gh-action-pypi-publish@release/v1
         with:
-          packages-dir: dist/gradium/
+          packages-dir: dist/

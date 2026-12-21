@@ -3,7 +3,7 @@
     uv run examples/api/voices.py --voice-id YTpq7expH9539ERJ
 
 Prints the credit balance, lists voices of the catalog, then fetches one voice
-by id. A refusal from the server raises `gradium_api.ApiError`, which carries
+by id. A refusal from the server raises `gradium.api.ApiError`, which carries
 the HTTP status.
 """
 
@@ -11,13 +11,13 @@ import argparse
 import asyncio
 import os
 
-from gradium_api import GradiumApiClient, schemas
-from gradium_api.types import ApiKey, BaseUrl, Count, VoiceId
+from gradium.api import GradiumApiClient, schemas
+from gradium.api.types import ApiKey, BaseUrl, Count, VoiceId
 
 
 async def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Credits and voices with gradium-api"
+        description="Credits and voices with gradium.api"
     )
     parser.add_argument("--url", default="https://api.gradium.ai/api/")
     parser.add_argument(

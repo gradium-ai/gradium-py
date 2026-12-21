@@ -27,7 +27,9 @@ from collections.abc import Callable
 from contextlib import AbstractAsyncContextManager
 from typing import Any, Generic, TypeAlias, TypeVar
 
-from gradium_api import (
+from . import audio as audio_lib
+from ._exchange import log_server_message, raise_server_error
+from .api import (
     UNSET,
     Unset,
     WebSocketStream,
@@ -36,7 +38,7 @@ from gradium_api import (
     stt,
     tts,
 )
-from gradium_api.messages import (
+from .api.messages import (
     AudioRequest,
     AudioResponse,
     EndOfStreamRequest,
@@ -44,10 +46,7 @@ from gradium_api.messages import (
     LogResponse,
     UnknownResponse,
 )
-from gradium_api.types import ClientReqId, FlushId
-
-from . import audio as audio_lib
-from ._exchange import log_server_message, raise_server_error
+from .api.types import ClientReqId, FlushId
 from .errors import ConnectionClosedError, GradiumError, ProtocolError
 from .speech import AudioChunk, S2SSetup, STTSetup, TTSSetup, wire_setup
 

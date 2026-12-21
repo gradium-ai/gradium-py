@@ -9,13 +9,6 @@ resolution-markers = [
     "python_full_version < '3.11'",
 ]
 
-[manifest]
-members = [
-    "gradium",
-    "gradium-api",
-    "gradium-py",
-]
-
 [[package]]
 name = "accessible-pygments"
 version = "0.0.5"
@@ -662,9 +655,11 @@ wheels = [
 
 [[package]]
 name = "gradium"
-source = { editable = "packages/gradium" }
+source = { editable = "." }
 dependencies = [
-    { name = "gradium-api" },
+    { name = "aiohttp" },
+    { name = "multidict", version = "7.1.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
+    { name = "multidict", version = "7.3.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
     { name = "numpy", version = "2.2.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version == '3.11.*'" },
     { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
@@ -673,38 +668,6 @@ dependencies = [
 [package.optional-dependencies]
 cli = [
     { name = "sphn" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "gradium-api", editable = "packages/gradium-api" },
-    { name = "numpy", specifier = ">=1.22.0" },
-    { name = "sphn", marker = "extra == 'cli'" },
-]
-provides-extras = ["cli"]
-
-[[package]]
-name = "gradium-api"
-source = { editable = "packages/gradium-api" }
-dependencies = [
-    { name = "aiohttp" },
-    { name = "multidict", version = "7.1.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
-    { name = "multidict", version = "7.3.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "aiohttp", specifier = ">=3.8.0" },
-    { name = "multidict", specifier = ">=4.5" },
-]
-
-[[package]]
-name = "gradium-py"
-version = "0.0.0"
-source = { virtual = "." }
-dependencies = [
-    { name = "gradium" },
-    { name = "gradium-api" },
 ]
 
 [package.dev-dependencies]
@@ -729,9 +692,12 @@ docs = [
 
 [package.metadata]
 requires-dist = [
-    { name = "gradium", editable = "packages/gradium" },
-    { name = "gradium-api", editable = "packages/gradium-api" },
+    { name = "aiohttp", specifier = ">=3.8.0" },
+    { name = "multidict", specifier = ">=4.5" },
+    { name = "numpy", specifier = ">=1.22.0" },
+    { name = "sphn", marker = "extra == 'cli'" },
 ]
+provides-extras = ["cli"]
 
 [package.metadata.requires-dev]
 dev = [

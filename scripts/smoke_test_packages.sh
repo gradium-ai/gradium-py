@@ -30,21 +30,18 @@ esac
 echo "--- as a dependency"
 env/bin/python - <<'PY'
 import gradium
-import gradium_api
 from gradium import GradiumClient, TTSSetup
+from gradium.api import GradiumApiClient, tts
 from gradium.types import ApiKey, VoiceId
-from gradium_api import GradiumApiClient, tts
 
-assert gradium.__version__ == gradium_api.__version__
 client = GradiumClient(api_key=ApiKey("gd_not_a_key"))
 assert isinstance(client.api, GradiumApiClient)
 assert TTSSetup is tts.SetupRequest
 TTSSetup(voice_id=VoiceId("voice"))
-print(f"gradium {gradium.__version__} and gradium-api import and construct")
+print(f"gradium {gradium.__version__} imports and constructs")
 PY
 
 echo "--- run straight from the wheels, as uvx does"
-uvx --quiet --from "$(ls "$dist"/gradium-*.whl)" \
-    --with "$(ls "$dist"/gradium_api-*.whl)" gradium --help > /dev/null
+uvx --quiet --from "$(ls "$dist"/gradium-*.whl)" gradium --help > /dev/null
 
 echo "packages are usable as a command and as a dependency"

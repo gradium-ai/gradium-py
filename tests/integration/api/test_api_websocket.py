@@ -1,4 +1,4 @@
-"""The speech WebSockets of the live API, through `gradium_api`."""
+"""The speech WebSockets of the live API, through `gradium.api`."""
 
 import json
 
@@ -9,7 +9,7 @@ from integration.conftest import (
     words,
 )
 
-from gradium_api import (
+from gradium.api import (
     GradiumApiClient,
     decode_audio,
     encode_audio,
@@ -17,7 +17,7 @@ from gradium_api import (
     stt,
     tts,
 )
-from gradium_api.types import (
+from gradium.api.types import (
     AudioFormat,
     BaseUrl,
     ClientReqId,

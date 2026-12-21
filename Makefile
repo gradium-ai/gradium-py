@@ -16,8 +16,7 @@ integration:
 
 package:
 	rm -rf dist
-	uv run python scripts/check_versions.py
-	uv build --all-packages
+	uv build
 	scripts/smoke_test_packages.sh dist
 
 doc:

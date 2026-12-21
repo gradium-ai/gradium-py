@@ -170,7 +170,7 @@ Next Steps
 * :doc:`api_doc` covers every feature: voices, pronunciation dictionaries,
   multiplexing, the voice designer, advanced options.
 * :doc:`api` is the reference of the ``gradium`` package, :doc:`gradium_api` the
-  one of ``gradium-api``.
+  one of ``gradium.api``.
 * The `examples <https://github.com/gradium-ai/gradium-py/tree/main/examples>`_
   and the `Google Colab notebook
   <https://github.com/gradium-ai/gradium-py/tree/main/notebooks>`_ run against

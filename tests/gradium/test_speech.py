@@ -18,8 +18,8 @@ from gradium import (
     TextWithTimestamps,
     TTSSetup,
 )
+from gradium.api import stt
 from gradium.types import AudioFormat, ClientReqId, Seconds, StreamId, VoiceId
-from gradium_api import stt
 from gradium_testing.fake_api import (
     CLOSE_TIMEOUT_S,
     FakeApi,

@@ -1,19 +1,19 @@
 Migrating from 0.6 to 0.7
 =========================
 
-Version 0.7 splits the library in two packages and replaces the dictionaries
+Version 0.7 splits the library in two layers and replaces the dictionaries
 of 0.6 with dataclasses. Most code needs a mechanical change: build a setup
 instead of a dict, read attributes instead of keys. This page lists every
 difference, with the old and the new form side by side.
 
-The two packages
-----------------
+The two layers
+--------------
 
 * ``gradium`` is the high-level client. ``pip install gradium`` still gives
   you everything the 0.6 package did, and the ``gradium`` command.
-* ``gradium-api`` (``import gradium_api``) mirrors the HTTP and WebSocket API.
-  ``gradium`` depends on it, and ``client.api`` is the
-  :class:`~gradium_api.GradiumApiClient` it uses. Use it for the endpoints
+* ``gradium.api`` mirrors the HTTP and WebSocket API. ``GradiumClient`` is
+  built on it, and ``client.api`` is the
+  :class:`~gradium.api.GradiumApiClient` it uses. Use it for the endpoints
   ``GradiumClient`` does not wrap.
 
 Setups are dataclasses

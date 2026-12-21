@@ -19,9 +19,8 @@ For issues, questions, or feature requests, please contact us at support@gradium
 pip install gradium
 ```
 
-This installs two packages: `gradium`, the client documented on this page, and
-`gradium-api`, which `gradium` is built on. Install `gradium-api` alone if you
-want a thin client that mirrors the HTTP and WebSocket API one to one, see
+The package also holds `gradium.api`, a thin client that mirrors the HTTP and
+WebSocket API one to one and that `GradiumClient` is built on, see
 [the API client](gradium_api.rst).
 
 ## Quick Start
@@ -1105,7 +1104,7 @@ The STT stream returns different types of messages:
 - **VAD Messages** (`step`): Provide Voice Activity Detection information to determine
   when the speaker has finished speaking.
 
-`stream.iter_events()` yields all of them, as dataclasses of `gradium_api.stt`:
+`stream.iter_events()` yields all of them, as dataclasses of `gradium.stt`:
 
 ```python
 from gradium import stt

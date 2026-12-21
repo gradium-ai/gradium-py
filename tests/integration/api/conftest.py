@@ -3,8 +3,8 @@ from collections.abc import AsyncIterator
 import pytest
 from integration.conftest import SENTENCE, VOICE_ID
 
-from gradium_api import GradiumApiClient, decode_audio, tts
-from gradium_api.types import ApiKey, AudioFormat, BaseUrl
+from gradium.api import GradiumApiClient, decode_audio, tts
+from gradium.api.types import ApiKey, AudioFormat, BaseUrl
 
 _spoken: dict[str, bytes] = {}
 

@@ -15,6 +15,7 @@ from gradium import (
     STTSetup,
     TTSSetup,
 )
+from gradium.api import stt, tts
 from gradium.types import (
     AudioFormat,
     FlushId,
@@ -22,7 +23,6 @@ from gradium.types import (
     ModelName,
     VoiceId,
 )
-from gradium_api import stt, tts
 
 ENGLISH = {"language": "en"}
 
