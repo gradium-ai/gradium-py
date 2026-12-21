@@ -1,61 +1,68 @@
-[build-system]
-requires = ["hatchling"]
-build-backend = "hatchling.build"
-
+# Workspace root. The two published packages live in `packages/`:
+#   - gradium-api: the HTTP/WebSocket API, one function per endpoint.
+#   - gradium:     the higher level client and CLI built on gradium-api.
 [project]
-name = "gradium"
-dynamic = ["version"]
-description = "Python client for Gradium API"
-readme = "README.md"
+name = "gradium-py"
+version = "0.0.0"
+description = "Workspace for the gradium and gradium-api packages"
 requires-python = ">=3.10"
-license = "MIT"
-authors = [{ name = "Gradium AI", email = "contact@gradium.ai" }]
-keywords = ["gradium", "voice", "ai", "tts", "stt", "api", "streaming"]
-classifiers = [
-    "Development Status :: 3 - Alpha",
-    "Intended Audience :: Developers",
-    "License :: OSI Approved :: MIT License",
-    "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.10",
-    "Programming Language :: Python :: 3.11",
-    "Programming Language :: Python :: 3.12",
-    "Programming Language :: Python :: 3.13",
+dependencies = ["gradium", "gradium-api"]
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["packages/*"]
+
+[tool.uv.sources]
+gradium = { workspace = true }
+gradium-api = { workspace = true }
+
+[dependency-groups]
+dev = ["pytest>=8", "pytest-asyncio>=0.24", "ruff>=0.8", "ty"]
+docs = [
+    "sphinx>=7.0.0",
+    "sphinx-autodoc-typehints>=1.25.0",
+    "myst-parser>=2.0.0",
+    "furo>=2024.1.29",
 ]
-dependencies = ["aiohttp>=3.8.0", "numpy>=1.20.0"]
-
-[project.scripts]
-gradium = "gradium.cli:main"
-
-[project.urls]
-Homepage = "https://gradium.ai"
-Repository = "https://github.com/gradium-ai/gradium-py"
-"Bug Tracker" = "https://github.com/gradium-ai/gradium-py/issues"
-Documentation = "https://docs.gradium.ai"
-
-[project.optional-dependencies]
-cli = ["sphn"]
-dev = ["black", "ruff", "mypy", "pytest", "pytest-asyncio"]
-
-
-[tool.black]
-line-length = 80
-target-version = ["py310"]
 
 [tool.ruff]
 line-length = 80
 target-version = "py310"
+
+[tool.ruff.lint]
 select = ["E", "F", "W", "I", "N", "UP", "B", "A", "C4", "PIE", "T20"]
 ignore = ["E501"]
 
-[tool.ruff.isort]
-known-first-party = ["gradium"]
+[tool.ruff.lint.per-file-ignores]
+# Printing is what examples and the CLI are for.
+"examples/**" = ["T20"]
+"notebooks/**" = ["T20", "E402"]
+"scripts/**" = ["T20"]
+"packages/gradium/src/gradium/cli.py" = ["T20"]
+"docs/conf.py" = ["A001", "E402"]
 
-[tool.hatch.version]
-path = "gradium/version.py"
+[tool.ruff.lint.isort]
+known-first-party = ["gradium", "gradium_api", "gradium_testing"]
+
+[tool.ty.src]
+include = ["packages", "tests", "examples"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
-python_files = ["test_*.py"]
-python_classes = ["Test*"]
-python_functions = ["test_*"]
+pythonpath = ["tests"]
+# The integration tests call the live API: `pytest -m integration` runs them.
+addopts = [
+    "--import-mode=importlib",
+    "--strict-markers",
+    "-m",
+    "not integration",
+]
+# A leaked connection or a never-awaited coroutine is a bug of the client.
+filterwarnings = ["error"]
+markers = [
+    "integration: calls the live Gradium API, needs GRADIUM_API_KEY",
+]
