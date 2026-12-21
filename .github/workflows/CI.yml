@@ -12,7 +12,7 @@ name: Publish to PyPI
 #   - Environment name:  pypi
 #
 # Release flow:
-#   1. Bump the version in packages/gradium/src/gradium/version.py.
+#   1. Bump the version in src/gradium/version.py.
 #   2. Create a GitHub Release tagged v<version> (e.g. v0.7.0).
 #   3. This workflow builds the package and uploads it to PyPI.
 
@@ -49,7 +49,7 @@ jobs:
           fi
 
       - name: Build the sdist and the wheel
-        run: uv build --package gradium --out-dir dist
+        run: uv build --out-dir dist
 
       - name: Check distribution metadata
         run: uvx twine check dist/*

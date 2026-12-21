@@ -1,19 +1,52 @@
-# Workspace root. The published package, `gradium`, lives in `packages/`.
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
 [project]
-name = "gradium-py"
-version = "0.0.0"
-description = "Workspace for the gradium package"
+name = "gradium"
+dynamic = ["version"]
+description = "Python client for Gradium API"
+readme = "README.md"
 requires-python = ">=3.10"
-dependencies = ["gradium"]
+license = "MIT"
+authors = [{ name = "Gradium AI", email = "contact@gradium.ai" }]
+keywords = ["gradium", "voice", "ai", "tts", "stt", "api", "streaming"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Typing :: Typed",
+]
+dependencies = ["aiohttp>=3.8.0", "multidict>=4.5", "numpy>=1.22.0"]
 
-[tool.uv]
-package = false
+[project.scripts]
+gradium = "gradium.cli:main"
 
-[tool.uv.workspace]
-members = ["packages/*"]
+[project.urls]
+Homepage = "https://gradium.ai"
+Repository = "https://github.com/gradium-ai/gradium-py"
+"Bug Tracker" = "https://github.com/gradium-ai/gradium-py/issues"
+Documentation = "https://docs.gradium.ai"
 
-[tool.uv.sources]
-gradium = { workspace = true }
+[project.optional-dependencies]
+cli = ["sphn"]
+
+[tool.hatch.version]
+path = "src/gradium/version.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/gradium"]
+
+# The repository also holds the tests, docs, examples and notebooks: the sdist
+# only needs the package, the readme and the license.
+[tool.hatch.build.targets.sdist]
+include = ["src/gradium"]
 
 [dependency-groups]
 dev = ["pytest>=8", "pytest-asyncio>=0.24", "ruff>=0.8", "ty"]
@@ -37,14 +70,14 @@ ignore = ["E501"]
 "examples/**" = ["T20"]
 "notebooks/**" = ["T20", "E402"]
 "scripts/**" = ["T20"]
-"packages/gradium/src/gradium/cli.py" = ["T20"]
+"src/gradium/cli.py" = ["T20"]
 "docs/conf.py" = ["A001", "E402"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["gradium", "gradium_testing"]
 
 [tool.ty.src]
-include = ["packages", "tests", "examples"]
+include = ["src", "tests", "examples"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

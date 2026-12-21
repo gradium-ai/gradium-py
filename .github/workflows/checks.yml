@@ -79,7 +79,7 @@ jobs:
         run: uv sync --locked
 
       - name: Build sdists and wheels
-        run: uv build --all-packages
+        run: uv build
 
       - name: Check distribution metadata
         run: uvx twine check dist/*

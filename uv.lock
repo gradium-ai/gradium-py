@@ -9,12 +9,6 @@ resolution-markers = [
     "python_full_version < '3.11'",
 ]
 
-[manifest]
-members = [
-    "gradium",
-    "gradium-py",
-]
-
 [[package]]
 name = "accessible-pygments"
 version = "0.0.5"
@@ -661,7 +655,7 @@ wheels = [
 
 [[package]]
 name = "gradium"
-source = { editable = "packages/gradium" }
+source = { editable = "." }
 dependencies = [
     { name = "aiohttp" },
     { name = "multidict", version = "7.1.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
@@ -674,23 +668,6 @@ dependencies = [
 [package.optional-dependencies]
 cli = [
     { name = "sphn" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "aiohttp", specifier = ">=3.8.0" },
-    { name = "multidict", specifier = ">=4.5" },
-    { name = "numpy", specifier = ">=1.22.0" },
-    { name = "sphn", marker = "extra == 'cli'" },
-]
-provides-extras = ["cli"]
-
-[[package]]
-name = "gradium-py"
-version = "0.0.0"
-source = { virtual = "." }
-dependencies = [
-    { name = "gradium" },
 ]
 
 [package.dev-dependencies]
@@ -714,7 +691,13 @@ docs = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "gradium", editable = "packages/gradium" }]
+requires-dist = [
+    { name = "aiohttp", specifier = ">=3.8.0" },
+    { name = "multidict", specifier = ">=4.5" },
+    { name = "numpy", specifier = ">=1.22.0" },
+    { name = "sphn", marker = "extra == 'cli'" },
+]
+provides-extras = ["cli"]
 
 [package.metadata.requires-dev]
 dev = [

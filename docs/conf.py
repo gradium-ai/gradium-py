@@ -9,7 +9,7 @@ import sys
 # Read the Docs only installs docs/requirements.txt, not the package: autodoc
 # imports it straight from its source directory.
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "packages/gradium/src"))
+sys.path.insert(0, str(ROOT / "src"))
 
 # -- Project information -----------------------------------------------------
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#project-information

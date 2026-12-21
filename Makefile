@@ -16,7 +16,7 @@ integration:
 
 package:
 	rm -rf dist
-	uv build --all-packages
+	uv build
 	scripts/smoke_test_packages.sh dist
 
 doc:
