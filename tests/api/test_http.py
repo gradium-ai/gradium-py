@@ -27,6 +27,7 @@ from gradium.api.types import (
     StreamId,
     VoiceId,
 )
+from gradium.version import __version__
 from gradium_testing.fake_api import FakeApi, Upload
 
 VOICE = {
@@ -370,7 +371,8 @@ async def test_every_request_is_authenticated_and_names_its_source(
     api: FakeApi, client: GradiumApiClient
 ):
     # The server authenticates on `x-api-key`. `x-api-source` is how Gradium
-    # tells its clients apart.
+    # tells its clients apart, and `User-Agent` names the package and its
+    # version, so that traffic can be traced back to a release.
     api.reply("GET", "usages/credits", json=ENDPOINTS["get_credits"].reply)
 
     await client.get_credits()
@@ -378,6 +380,7 @@ async def test_every_request_is_authenticated_and_names_its_source(
     headers = api.requests[0].headers
     assert headers["x-api-key"] == "gd_test_key"
     assert headers["x-api-source"].startswith("python-api-client/")
+    assert headers.getall("User-Agent") == [f"gradium-py/{__version__}"]
 
 
 async def test_custom_headers_replace_the_default_authentication(api: FakeApi):
@@ -394,6 +397,29 @@ async def test_custom_headers_replace_the_default_authentication(api: FakeApi):
     headers = api.requests[0].headers
     assert headers["authorization"] == "Api-Key secret"
     assert "x-api-key" not in headers
+
+
+async def test_custom_headers_replace_the_defaults_whatever_their_case(
+    api: FakeApi,
+):
+    # HTTP header names are case-insensitive: a caller's `user-agent` or
+    # `X-Api-Key` replaces the client's own instead of going out next to it,
+    # where the server would pick one of the two.
+    api.reply("GET", "usages/credits", json=ENDPOINTS["get_credits"].reply)
+    client = GradiumApiClient(
+        api_key=ApiKey("gd_test_key"),
+        base_url=BaseUrl(api.base_url),
+        headers={
+            HeaderName("user-agent"): HeaderValue("my-app/1.0"),
+            HeaderName("X-Api-Key"): HeaderValue("gd_other_key"),
+        },
+    )
+
+    await client.get_credits()
+
+    headers = api.requests[0].headers
+    assert headers.getall("User-Agent") == ["my-app/1.0"]
+    assert headers.getall("x-api-key") == ["gd_other_key"]
 
 
 async def test_an_id_cannot_change_the_route(
