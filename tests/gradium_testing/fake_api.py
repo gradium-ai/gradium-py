@@ -13,6 +13,7 @@ from collections.abc import AsyncGenerator, Awaitable, Callable, Sequence
 from typing import Any
 
 import aiohttp
+import multidict
 from aiohttp import web
 
 Json = Any
@@ -27,7 +28,7 @@ class Recorded:
     method: str
     path: str
     query: dict[str, str]
-    headers: dict[str, str]
+    headers: multidict.CIMultiDictProxy[str]
     json: Json = None
     form: dict[str, Any] = dataclasses.field(default_factory=dict)
     body: bytes = b""
@@ -160,7 +161,7 @@ class FakeApi:
             method=request.method,
             path=request.path.removeprefix("/api/"),
             query=dict(request.query),
-            headers={k.lower(): v for k, v in request.headers.items()},
+            headers=request.headers,
         )
         if request.content_type == "application/json":
             recorded.json = await request.json()

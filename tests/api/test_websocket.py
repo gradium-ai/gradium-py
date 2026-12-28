@@ -21,6 +21,7 @@ from gradium.api.types import (
     UrlPath,
     VoiceId,
 )
+from gradium.version import __version__
 from gradium_testing.fake_api import FakeApi, FakeSocket, speech_script
 
 TTS_READY = {
@@ -260,3 +261,6 @@ async def test_websocket_is_authenticated_and_can_be_rerouted(api: FakeApi):
     (handshake,) = api.handshakes
     assert handshake.path == "custom/route"
     assert handshake.headers["x-api-key"] == "gd_test_key"
+    assert handshake.headers.getall("User-Agent") == [
+        f"gradium-py/{__version__}"
+    ]

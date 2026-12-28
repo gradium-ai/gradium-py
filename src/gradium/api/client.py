@@ -15,6 +15,7 @@ from contextlib import AbstractAsyncContextManager
 from typing import Any, TypeVar
 
 import aiohttp
+import multidict
 
 from ..version import __version__
 from . import s2s, schemas, stt, tts
@@ -37,6 +38,8 @@ from .types import (
 
 DEFAULT_BASE_URL = BaseUrl("https://api.gradium.ai/api/")
 API_SOURCE = ApiSource(f"python-api-client/{__version__}")
+_USER_AGENT = HeaderValue(f"gradium-py/{__version__}")
+"""Value of the `User-Agent` header of every request."""
 
 SPEECH_TTS_PATH = UrlPath("speech/tts")
 SPEECH_ASR_PATH = UrlPath("speech/asr")
@@ -158,17 +161,18 @@ class GradiumApiClient:
             api_key: Sent in the `x-api-key` header. None to send no key,
                 e.g. when connecting with a temporary token.
             base_url: URL the endpoint paths are resolved against.
-            headers: Additional headers for every request. They take
-                precedence over the ones the client sets.
+            headers: Additional headers for every request. They replace the
+                ones the client sets, whatever the case of their name.
             session: HTTP session to use. The client never closes it.
             source: Value of the `x-api-source` header.
         """
         self._base_url = base_url if base_url.endswith("/") else f"{base_url}/"
-        self._headers: dict[str, str] = {"x-api-source": source}
+        self._headers: multidict.CIMultiDict[str] = multidict.CIMultiDict(
+            {"User-Agent": _USER_AGENT, "x-api-source": source}
+        )
         if api_key is not None:
             self._headers["x-api-key"] = api_key
-        for name, value in (headers or {}).items():
-            self._headers[name] = value
+        self._headers.update((headers or {}).items())
         self._session = session
         self._owns_session = False
 
@@ -207,6 +211,13 @@ class GradiumApiClient:
             async with aiohttp.ClientSession() as session:
                 yield session
 
+    def _request_headers(
+        self, headers: Mapping[str, str] | None
+    ) -> multidict.CIMultiDict[str]:
+        merged = self._headers.copy()
+        merged.update((headers or {}).items())
+        return merged
+
     @contextlib.asynccontextmanager
     async def _send(
         self,
@@ -231,7 +242,7 @@ class GradiumApiClient:
                 params=_query(query),
                 json=None if json is UNSET else json,
                 data=data,
-                headers={**self._headers, **(headers or {})},
+                headers=self._request_headers(headers),
             ) as response,
         ):
             if response.status >= 400:
