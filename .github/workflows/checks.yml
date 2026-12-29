@@ -4,8 +4,9 @@ name: Checks
 # integration tests that call the live API.
 #
 # The integration job holds no API key: it exchanges its GitHub identity for a
-# short-lived Gradium access token. It is skipped on pull requests from forks,
-# which cannot get an identity token.
+# short-lived Gradium access token, through the workload identity provider named
+# by the repository variable GRADIUM_PROVIDER_UID. It is skipped on pull requests
+# from forks, which cannot get an identity token.
 
 on:
   pull_request:
@@ -120,8 +121,7 @@ jobs:
         id: gradium
         shell: bash # with pipefail
         env:
-          # Not a secret.
-          PROVIDER_UID: 01a2c208-6f4d-7465-bcd6-43ff9fe776ad
+          PROVIDER_UID: ${{ vars.GRADIUM_PROVIDER_UID }}
         run: |
           identity_token="$(
             curl -sS --fail-with-body --retry 3 \
