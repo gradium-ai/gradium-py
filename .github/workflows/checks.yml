@@ -1,13 +1,4 @@
 name: Checks
-
-# Formatting, type checking, unit tests, a packaging smoke test, and the
-# integration tests that call the live API.
-#
-# The integration job stores no secret: it exchanges its GitHub identity for a
-# short-lived Gradium access token, through the workload identity provider named
-# by the repository variable GRADIUM_PROVIDER_UID. It is skipped on pull requests
-# from forks, which cannot get an identity token.
-
 on:
   pull_request:
   push:
@@ -98,8 +89,6 @@ jobs:
     permissions:
       contents: read
       id-token: write # for the GitHub identity token
-    # One run at a time: the tests create and delete resources of the
-    # organization the service account belongs to.
     concurrency:
       group: integration
       cancel-in-progress: false
@@ -114,9 +103,6 @@ jobs:
       - name: Install dependencies
         run: uv sync --locked
 
-      # The organization trusts this repository's `main` branch and pull
-      # requests. The access token lives about 5 minutes, as GitHub's does:
-      # keep this step right before the tests.
       - name: Get a Gradium access token
         id: gradium
         shell: bash # with pipefail
