@@ -15,7 +15,14 @@ from integration.conftest import (
     words,
 )
 
-from gradium.api import ApiError, GradiumApiClient, schemas, stt, tts
+from gradium.api import (
+    ApiError,
+    ApiKeyAuth,
+    GradiumApiClient,
+    schemas,
+    stt,
+    tts,
+)
 from gradium.api.types import (
     ApiKey,
     AudioFormat,
@@ -79,7 +86,9 @@ async def test_unknown_voice_is_refused_with_a_status(client: GradiumApiClient):
 
 async def test_invalid_api_key_is_refused(base_url: BaseUrl):
     # A revoked or mistyped key is the first failure a user meets.
-    client = GradiumApiClient(api_key=ApiKey("gd_not_a_key"), base_url=base_url)
+    client = GradiumApiClient(
+        auth=ApiKeyAuth(ApiKey("gd_not_a_key")), base_url=base_url
+    )
 
     with pytest.raises(ApiError) as error:
         await client.get_credits()

@@ -165,6 +165,8 @@ class FakeApi:
         )
         if request.content_type == "application/json":
             recorded.json = await request.json()
+        elif request.content_type == "application/x-www-form-urlencoded":
+            recorded.form = dict(await request.post())
         elif request.content_type == "multipart/form-data":
             reader = await request.multipart()
             while (part := await reader.next()) is not None:

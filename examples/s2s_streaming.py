@@ -17,7 +17,7 @@ from typing import Any
 import numpy as np
 import sphn  # ty: ignore[import-not-found]
 
-from gradium import AudioChunk, GradiumClient, S2SSetup, s2s
+from gradium import ApiKeyAuth, AudioChunk, GradiumClient, S2SSetup, s2s
 from gradium.types import (
     ApiKey,
     AudioFormat,
@@ -93,7 +93,7 @@ async def main() -> None:
 
     async with GradiumClient(
         base_url=BaseUrl(args.url),
-        api_key=ApiKey(args.api_key) if args.api_key else None,
+        auth=ApiKeyAuth(ApiKey(args.api_key)) if args.api_key else None,
     ) as client:
         async with client.s2s_realtime(setup) as connection:
             ready = await connection.wait_for_ready()

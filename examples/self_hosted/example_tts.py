@@ -14,7 +14,7 @@ import argparse
 import asyncio
 import os
 
-from gradium import GradiumClient, TTSSetup
+from gradium import GradiumClient, HeaderAuth, TTSSetup
 from gradium.types import (
     AudioFormat,
     BaseUrl,
@@ -28,9 +28,13 @@ from gradium.types import (
 async def run(args: argparse.Namespace) -> None:
     async with GradiumClient(
         base_url=BaseUrl(args.base_url),
-        headers={
-            HeaderName("Authorization"): HeaderValue(f"Api-Key {args.api_key}")
-        },
+        auth=HeaderAuth(
+            {
+                HeaderName("Authorization"): HeaderValue(
+                    f"Api-Key {args.api_key}"
+                )
+            }
+        ),
         tts_route=UrlPath(""),
     ) as client:
         result = await client.tts(

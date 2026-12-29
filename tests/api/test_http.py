@@ -7,9 +7,20 @@ from typing import Any
 import aiohttp
 import pytest
 
-from gradium.api import ApiError, GradiumApiClient, schemas, stt, tts
+from gradium.api import (
+    AccessTokenAuth,
+    ApiError,
+    ApiKeyAuth,
+    Auth,
+    GradiumApiClient,
+    HeaderAuth,
+    schemas,
+    stt,
+    tts,
+)
 from gradium.api.types import (
     Accent,
+    AccessToken,
     ApiKey,
     AudioFormat,
     BaseUrl,
@@ -19,10 +30,12 @@ from gradium.api.types import (
     Filename,
     HeaderName,
     HeaderValue,
+    IdentityToken,
     JsonEncoded,
     LanguageCode,
     Offset,
     PronunciationId,
+    ProviderId,
     Seconds,
     StreamId,
     VoiceId,
@@ -51,6 +64,16 @@ CANDIDATES = {
             "expires_at": "2026-02-01T00:00:00Z",
         }
     ]
+}
+EXCHANGE = schemas.TokenExchangeBody(
+    provider_uid=ProviderId("6f1c2a52-0d2e-4c8e-9a43-3b0d1f6b7e21"),
+    subject_token=IdentityToken("identity.jwt"),
+)
+EXCHANGED = {
+    "access_token": "access.jwt",
+    "issued_token_type": "urn:ietf:params:oauth:token-type:access_token",
+    "token_type": "Bearer",
+    "expires_in": 3599,
 }
 MATCHES = {"matches": [{"voice": VOICE, "similarity": 0.8}]}
 WAV = schemas.AudioFile(
@@ -336,6 +359,19 @@ ENDPOINTS = {
         form={"audio_file": WAV_UPLOAD},
         returns=schemas.VerifyResponse,
     ),
+    "exchange_token": Endpoint(
+        lambda c: c.exchange_token(EXCHANGE),
+        "POST",
+        "oauth/token",
+        reply=EXCHANGED,
+        form={
+            "grant_type": "urn:ietf:params:oauth:grant-type:token-exchange",
+            "subject_token_type": "urn:ietf:params:oauth:token-type:jwt",
+            "provider_uid": "6f1c2a52-0d2e-4c8e-9a43-3b0d1f6b7e21",
+            "subject_token": "identity.jwt",
+        },
+        returns=schemas.TokenExchangeResponse,
+    ),
 }
 
 
@@ -383,13 +419,15 @@ async def test_every_request_is_authenticated_and_names_its_source(
     assert headers.getall("User-Agent") == [f"gradium-py/{__version__}"]
 
 
-async def test_custom_headers_replace_the_default_authentication(api: FakeApi):
+async def test_custom_authentication(api: FakeApi):
     # A self-hosted deployment authenticates with another header: the caller
     # must be able to send it, and to send no `x-api-key` at all.
     api.reply("GET", "usages/credits", json=ENDPOINTS["get_credits"].reply)
     client = GradiumApiClient(
         base_url=BaseUrl(api.base_url),
-        headers={HeaderName("Authorization"): HeaderValue("Api-Key secret")},
+        auth=HeaderAuth(
+            {HeaderName("Authorization"): HeaderValue("Api-Key secret")}
+        ),
     )
 
     await client.get_credits()
@@ -402,24 +440,40 @@ async def test_custom_headers_replace_the_default_authentication(api: FakeApi):
 async def test_custom_headers_replace_the_defaults_whatever_their_case(
     api: FakeApi,
 ):
-    # HTTP header names are case-insensitive: a caller's `user-agent` or
-    # `X-Api-Key` replaces the client's own instead of going out next to it,
-    # where the server would pick one of the two.
+    # HTTP header names are case-insensitive: a caller's `user-agent`
+    # replaces the client's own instead of going out next to it, where the
+    # server would pick one of the two.
     api.reply("GET", "usages/credits", json=ENDPOINTS["get_credits"].reply)
     client = GradiumApiClient(
-        api_key=ApiKey("gd_test_key"),
         base_url=BaseUrl(api.base_url),
-        headers={
-            HeaderName("user-agent"): HeaderValue("my-app/1.0"),
-            HeaderName("X-Api-Key"): HeaderValue("gd_other_key"),
-        },
+        headers={HeaderName("user-agent"): HeaderValue("my-app/1.0")},
     )
 
     await client.get_credits()
 
     headers = api.requests[0].headers
     assert headers.getall("User-Agent") == ["my-app/1.0"]
-    assert headers.getall("x-api-key") == ["gd_other_key"]
+
+
+@pytest.mark.parametrize("name", ["Authorization", "X-Api-Key"])
+def test_credentials_are_refused_in_headers(name: str):
+    # Credentials have one way in, `auth`: a key passed as a plain header
+    # next to it would leave the server to pick one of two.
+    with pytest.raises(ValueError, match="auth"):
+        GradiumApiClient(headers={HeaderName(name): HeaderValue("secret")})
+
+
+@pytest.mark.parametrize(
+    "auth",
+    [
+        ApiKeyAuth(ApiKey("gd_secret")),
+        AccessTokenAuth(AccessToken("gd_secret")),
+        HeaderAuth({HeaderName("Authorization"): HeaderValue("gd_secret")}),
+    ],
+)
+def test_credentials_stay_out_of_repr(auth: Auth):
+    # A client's configuration gets logged; the secret in it must not.
+    assert "gd_secret" not in repr(auth)
 
 
 async def test_an_id_cannot_change_the_route(
@@ -488,6 +542,27 @@ async def test_error_does_not_print_the_credentials(
     assert "gd_test_key" not in printed
     assert error.value.request_info.headers["x-api-key"] == "<redacted>"
     assert error.value.request_info.url.path == "/api/usages/credits"
+
+
+async def test_token_exchange_carries_no_credentials(
+    api: FakeApi, client: GradiumApiClient
+):
+    # The identity token is the only proof the exchange asks for. A client
+    # that holds other credentials keeps them to itself, and the tokens stay
+    # out of `repr`, which ends up in logs.
+    api.reply("POST", "oauth/token", json=EXCHANGED)
+
+    answer = await client.exchange_token(EXCHANGE)
+
+    (request,) = api.requests
+    assert request.headers["content-type"] == (
+        "application/x-www-form-urlencoded"
+    )
+    assert "x-api-key" not in request.headers
+    assert "authorization" not in request.headers
+    assert answer.access_token == "access.jwt"
+    assert "identity.jwt" not in repr(EXCHANGE)
+    assert "access.jwt" not in repr(answer)
 
 
 async def test_validation_errors_are_kept_whole(
@@ -604,7 +679,7 @@ async def test_client_works_without_a_context_manager(api: FakeApi):
     # warning of an unclosed session into a failure.
     api.reply("GET", "usages/credits", json=ENDPOINTS["get_credits"].reply)
     client = GradiumApiClient(
-        api_key=ApiKey("gd_test_key"), base_url=BaseUrl(api.base_url)
+        auth=ApiKeyAuth(ApiKey("gd_test_key")), base_url=BaseUrl(api.base_url)
     )
 
     await client.get_credits()

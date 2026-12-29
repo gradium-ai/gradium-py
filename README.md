@@ -58,13 +58,13 @@ asyncio.run(main())
 import asyncio
 import os
 
-from gradium.api import GradiumApiClient, decode_audio, tts
+from gradium.api import ApiKeyAuth, GradiumApiClient, decode_audio, tts
 from gradium.api.types import ApiKey, AudioFormat, VoiceId
 
 
 async def main():
-    api_key = ApiKey(os.environ["GRADIUM_API_KEY"])
-    async with GradiumApiClient(api_key=api_key) as client:
+    auth = ApiKeyAuth(ApiKey(os.environ["GRADIUM_API_KEY"]))
+    async with GradiumApiClient(auth=auth) as client:
         async with client.stream_text_to_speech() as stream:
             await stream.send(
                 tts.SetupRequest(
@@ -109,7 +109,8 @@ uvx --from 'gradium[cli]' gradium stt audio.mp3
 Run `uvx gradium --help` for all the options. The API key is read from
 `GRADIUM_API_KEY`, or given with `--api-key`. Without a key, the command and
 `GradiumClient` use the short-lived access token in `GRADIUM_ACCESS_TOKEN`, if
-there is one. A failure prints
+there is one, or the workload identity that `GRADIUM_PROVIDER_UID` names (see
+"Workload Identity Federation" in the docs). A failure prints
 `gradium: error: ...` and exits with status 1.
 
 ## Errors
@@ -164,6 +165,8 @@ make package      # build the sdist and the wheel, smoke test them
 make doc          # build the documentation in docs/_build/html
 ```
 
-`make integration` calls the real API: it needs `GRADIUM_ACCESS_TOKEN` in
-the environment and spends a few credits. Set `GRADIUM_BASE_URL` to test another
+`make integration` calls the real API: it takes its credentials from the
+environment like the client does (`GRADIUM_API_KEY`, `GRADIUM_ACCESS_TOKEN`,
+or `GRADIUM_PROVIDER_UID` for a workload identity, as in CI) and spends a few
+credits. Set `GRADIUM_BASE_URL` to test another
 deployment. `make package` leaves the distributions in `dist/`.

@@ -12,7 +12,7 @@ import argparse
 import asyncio
 import pathlib
 
-from gradium import GradiumClient
+from gradium import ApiKeyAuth, GradiumClient
 from gradium.types import ApiKey, BaseUrl, Count, LanguageCode
 
 
@@ -61,7 +61,7 @@ async def main() -> None:
 
     async with GradiumClient(
         base_url=BaseUrl(args.base_url),
-        api_key=ApiKey(args.api_key) if args.api_key else None,
+        auth=ApiKeyAuth(ApiKey(args.api_key)) if args.api_key else None,
     ) as client:
         print(f"Generating {args.n_samples} draft(s) for: {args.prompt!r}")
         drafts = await client.voice_generate(

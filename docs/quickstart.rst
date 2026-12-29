@@ -15,7 +15,7 @@ Getting Your API Key
 --------------------
 
 Create an API key at `gradium.ai <https://gradium.ai>`_ and export it. The
-client reads it from ``GRADIUM_API_KEY`` when you do not pass ``api_key``:
+client reads it from ``GRADIUM_API_KEY`` when you do not pass ``auth``:
 
 .. code-block:: bash
 

@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 from ._model import UNSET, Request, Response, Unset
 from .types import (
     Accent,
+    AccessToken,
     AudioFormat,
     BillingPeriod,
     CfgScale,
@@ -28,6 +29,7 @@ from .types import (
     EmbeddingKind,
     Filename,
     Gender,
+    IdentityToken,
     IsoDate,
     IsoDateTime,
     JsonEncoded,
@@ -39,6 +41,7 @@ from .types import (
     PlanName,
     PronunciationId,
     PronunciationRuleId,
+    ProviderId,
     Rank,
     Seconds,
     Similarity,
@@ -301,6 +304,48 @@ class TempTokenResponse(Response):
 
     token: TempToken
     expires_at: IsoDateTime
+
+
+# -- Workload identity federation --------------------------------------------
+
+TOKEN_EXCHANGE_GRANT_TYPE = "urn:ietf:params:oauth:grant-type:token-exchange"
+JWT_TOKEN_TYPE = "urn:ietf:params:oauth:token-type:jwt"
+
+
+@dataclass(frozen=True, kw_only=True)
+class TokenExchangeBody(Request):
+    """Form body of `POST /oauth/token`, the token exchange of RFC 8693.
+
+    Attributes:
+        provider_uid: The workload identity provider that trusts the issuer
+            of `subject_token`.
+        subject_token: The identity token the platform gave the workload.
+        grant_type: Always the token exchange grant.
+        subject_token_type: Always a JWT.
+    """
+
+    provider_uid: ProviderId
+    subject_token: IdentityToken = field(repr=False)
+    grant_type: str = TOKEN_EXCHANGE_GRANT_TYPE
+    subject_token_type: str = JWT_TOKEN_TYPE
+
+
+@dataclass(frozen=True, kw_only=True)
+class TokenExchangeResponse(Response):
+    """An access token of the service account a provider's rule names.
+
+    Attributes:
+        access_token: Sent as `Authorization: Bearer` on HTTP requests and
+            WebSocket handshakes.
+        token_type: `Bearer`.
+        expires_in: Seconds the token stays valid. At most an hour, and never
+            past the expiry of the identity token it was exchanged for.
+    """
+
+    access_token: AccessToken = field(repr=False)
+    token_type: str
+    expires_in: Seconds
+    issued_token_type: str | Unset = UNSET
 
 
 # -- Voice design, enhancement and localization ------------------------------

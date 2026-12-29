@@ -11,7 +11,7 @@ import argparse
 import asyncio
 import os
 
-from gradium.api import GradiumApiClient, schemas
+from gradium.api import ApiKeyAuth, GradiumApiClient, schemas
 from gradium.api.types import ApiKey, BaseUrl, Count, VoiceId
 
 
@@ -31,7 +31,7 @@ async def main() -> None:
     args = parser.parse_args()
 
     async with GradiumApiClient(
-        api_key=ApiKey(args.api_key), base_url=BaseUrl(args.url)
+        auth=ApiKeyAuth(ApiKey(args.api_key)), base_url=BaseUrl(args.url)
     ) as client:
         balance = await client.get_credits()
         print(

@@ -12,6 +12,7 @@ from .api.types import ClientReqId, CloseCode
 __all__ = [
     "ApiError",
     "ConnectionClosedError",
+    "CredentialsError",
     "DecodeError",
     "GradiumError",
     "ProtocolError",
@@ -63,6 +64,11 @@ class ConnectionClosedError(GradiumError):
         )
         self.code = code
         self.reason = reason
+
+
+class CredentialsError(GradiumError):
+    """There are no credentials to authenticate with, e.g. the platform a
+    workload runs on gives it no identity token."""
 
 
 class ProtocolError(GradiumError):

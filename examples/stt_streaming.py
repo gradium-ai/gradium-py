@@ -13,7 +13,7 @@ from typing import Any
 
 import sphn  # ty: ignore[import-not-found]
 
-from gradium import GradiumClient, STTSetup, stt
+from gradium import ApiKeyAuth, GradiumClient, STTSetup, stt
 from gradium.types import ApiKey, AudioFormat, BaseUrl, ModelName
 
 SAMPLE_RATE = 24000
@@ -55,7 +55,7 @@ async def main() -> None:
 
     async with GradiumClient(
         base_url=BaseUrl(args.url),
-        api_key=ApiKey(args.api_key) if args.api_key else None,
+        auth=ApiKeyAuth(ApiKey(args.api_key)) if args.api_key else None,
     ) as client:
         stream = await client.stt_stream(setup, mono)
         vad_steps = 0

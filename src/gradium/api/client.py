@@ -20,10 +20,10 @@ import multidict
 from ..version import __version__
 from . import s2s, schemas, stt, tts
 from ._model import UNSET, Request, decode, encode
+from .auth import CREDENTIAL_HEADERS, Auth
 from .errors import ApiError
 from .streams import HttpStream, WebSocketStream
 from .types import (
-    ApiKey,
     ApiSource,
     BaseUrl,
     ContentType,
@@ -137,7 +137,8 @@ class GradiumApiClient:
     session of its own and closes it when done.
 
     Example:
-        >>> async with GradiumApiClient(api_key=ApiKey("gd_...")) as client:
+        >>> auth = ApiKeyAuth(ApiKey("gd_..."))
+        >>> async with GradiumApiClient(auth=auth) as client:
         ...     credits = await client.get_credits()
         ...     async with client.stream_text_to_speech() as stream:
         ...         await stream.send(tts.SetupRequest(voice_id=VoiceId("...")))
@@ -150,7 +151,7 @@ class GradiumApiClient:
     def __init__(
         self,
         *,
-        api_key: ApiKey | None = None,
+        auth: Auth | None = None,
         base_url: BaseUrl = DEFAULT_BASE_URL,
         headers: Mapping[HeaderName, HeaderValue] | None = None,
         session: aiohttp.ClientSession | None = None,
@@ -158,23 +159,37 @@ class GradiumApiClient:
     ) -> None:
         """
         Args:
-            api_key: Sent in the `x-api-key` header. None to send no key,
-                e.g. when connecting with a temporary token.
+            auth: The credentials, asked for headers before every request:
+                `ApiKeyAuth`, `AccessTokenAuth`, `HeaderAuth` or
+                `gradium.WorkloadIdentity`. None to send none, e.g. when
+                connecting with a temporary token.
             base_url: URL the endpoint paths are resolved against.
-            headers: Additional headers for every request. They replace the
-                ones the client sets, whatever the case of their name.
+            headers: Additional headers for every request, but credentials.
+                They replace the ones the client sets, whatever the case of
+                their name.
             session: HTTP session to use. The client never closes it.
             source: Value of the `x-api-source` header.
+
+        Raises:
+            ValueError: If `headers` holds `Authorization` or `x-api-key`:
+                credentials go in `auth`.
         """
+        credentials = sorted(
+            name for name in headers or {} if name.lower() in CREDENTIAL_HEADERS
+        )
+        if credentials:
+            raise ValueError(
+                f"{', '.join(credentials)} in `headers`: pass credentials as "
+                "`auth`, e.g. `HeaderAuth`"
+            )
         self._base_url = base_url if base_url.endswith("/") else f"{base_url}/"
         self._headers: multidict.CIMultiDict[str] = multidict.CIMultiDict(
             {"User-Agent": _USER_AGENT, "x-api-source": source}
         )
-        if api_key is not None:
-            self._headers["x-api-key"] = api_key
         self._headers.update((headers or {}).items())
         self._session = session
         self._owns_session = False
+        self._auth = auth
 
     # -- Lifecycle -----------------------------------------------------------
 
@@ -211,10 +226,12 @@ class GradiumApiClient:
             async with aiohttp.ClientSession() as session:
                 yield session
 
-    def _request_headers(
-        self, headers: Mapping[str, str] | None
+    async def _request_headers(
+        self, headers: Mapping[str, str] | None = None, *, authenticate: bool
     ) -> multidict.CIMultiDict[str]:
         merged = self._headers.copy()
+        if authenticate and self._auth is not None:
+            merged.update((await self._auth.headers(self)).items())
         merged.update((headers or {}).items())
         return merged
 
@@ -228,12 +245,19 @@ class GradiumApiClient:
         json: Any = UNSET,
         data: Any = None,
         headers: Mapping[str, str] | None = None,
+        authenticate: bool = True,
     ) -> AsyncGenerator[aiohttp.ClientResponse, None]:
         """Send a request and hand over its response once it is accepted.
+
+        Args:
+            authenticate: False to send none of the client's credentials.
 
         Raises:
             ApiError: If the status is 4xx or 5xx.
         """
+        request_headers = await self._request_headers(
+            headers, authenticate=authenticate
+        )
         async with (
             self._use_session() as session,
             session.request(
@@ -242,7 +266,7 @@ class GradiumApiClient:
                 params=_query(query),
                 json=None if json is UNSET else json,
                 data=data,
-                headers=self._request_headers(headers),
+                headers=request_headers,
             ) as response,
         ):
             if response.status >= 400:
@@ -258,6 +282,7 @@ class GradiumApiClient:
         query: Request | None = None,
         body: Request | None = None,
         form: Request | None = None,
+        authenticate: bool = True,
     ) -> T:
         """Send a request and decode its JSON response."""
         async with self._send(
@@ -266,6 +291,7 @@ class GradiumApiClient:
             query=query,
             json=UNSET if body is None else encode(body),
             data=None if form is None else _form(form),
+            authenticate=authenticate,
         ) as response:
             return decode(response_type, await response.json(content_type=None))
 
@@ -280,11 +306,12 @@ class GradiumApiClient:
         decode_response: Callable[[Any], ResponseT],
         token: TempToken | None,
     ) -> AsyncGenerator[WebSocketStream[Any, ResponseT], None]:
+        headers = await self._request_headers(authenticate=token is None)
         async with self._use_session() as session:
             ws = await session.ws_connect(
                 _websocket_url(self._url(path)),
                 params={} if token is None else {"token": token},
-                headers=self._headers,
+                headers=headers,
             )
             transport = _transport(ws)
             try:
@@ -438,6 +465,31 @@ class GradiumApiClient:
         """
         return await self._call(
             schemas.TempTokenResponse, "GET", UrlPath("api-keys/token")
+        )
+
+    async def exchange_token(
+        self, body: schemas.TokenExchangeBody
+    ) -> schemas.TokenExchangeResponse:
+        """`POST /oauth/token`: swap a workload's identity token for an
+        access token (workload identity federation).
+
+        The request carries none of the client's credentials: the identity
+        token is the only proof of who is asking. `gradium.WorkloadIdentity`
+        calls this and renews the token before it expires.
+
+        This endpoint is not part of the published API reference yet.
+
+        Raises:
+            ApiError: With status 400 and `detail` `invalid_grant` if the
+                identity token is refused, 429 or 503 when the server asks
+                to try again later (see the `Retry-After` header).
+        """
+        return await self._call(
+            schemas.TokenExchangeResponse,
+            "POST",
+            UrlPath("oauth/token"),
+            form=body,
+            authenticate=False,
         )
 
     # -- Text-to-speech ------------------------------------------------------

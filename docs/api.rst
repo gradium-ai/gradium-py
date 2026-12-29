@@ -13,6 +13,16 @@ GradiumClient
    :members:
    :special-members: __init__
 
+Credentials
+-----------
+
+.. automodule:: gradium.auth
+   :members: auth_from_env, WorkloadIdentity, IdentityTokenFile, GitHubActionsIdentityToken, workload_identity_from_env
+
+``ApiKeyAuth``, ``AccessTokenAuth``, ``HeaderAuth`` and the ``Auth`` protocol
+are those of :mod:`gradium.api.auth`, re-exported by ``gradium`` and
+``gradium.auth``.
+
 Speech Requests
 ---------------
 
@@ -54,7 +64,7 @@ Errors
 ------
 
 .. automodule:: gradium.errors
-   :members: GradiumError, ServerError, ConnectionClosedError, ProtocolError
+   :members: GradiumError, ServerError, ConnectionClosedError, CredentialsError, ProtocolError
    :show-inheritance:
 
 ``gradium.ApiError`` and ``gradium.DecodeError`` are the errors of
