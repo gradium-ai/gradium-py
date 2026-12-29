@@ -18,7 +18,7 @@ env/bin/gradium --help > /dev/null
 env/bin/gradium tts --help > /dev/null
 env/bin/python -m gradium stt --help > /dev/null
 # Without a key the command must fail with a message, not a traceback.
-if output="$(env -u GRADIUM_API_KEY env/bin/gradium tts hello 2>&1)"; then
+if output="$(env -u GRADIUM_API_KEY -u GRADIUM_ACCESS_TOKEN env/bin/gradium tts hello 2>&1)"; then
     echo "gradium tts succeeded without an API key" >&2
     exit 1
 fi

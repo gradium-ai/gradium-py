@@ -4,16 +4,17 @@ import pytest
 from integration.conftest import SENTENCE, VOICE_ID
 
 from gradium import GradiumClient, TTSSetup
-from gradium.types import ApiKey, AudioFormat, BaseUrl
+from gradium.types import AudioFormat, BaseUrl
 
 _spoken: dict[str, bytes] = {}
 
 
 @pytest.fixture
 async def client(
-    api_key: ApiKey, base_url: BaseUrl
+    credentials_env: dict[str, str], base_url: BaseUrl
 ) -> AsyncIterator[GradiumClient]:
-    async with GradiumClient(api_key=api_key, base_url=base_url) as gradium:
+    # `credentials_env` checks that the environment has what the client reads.
+    async with GradiumClient(base_url=base_url) as gradium:
         yield gradium
 
 

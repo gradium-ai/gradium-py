@@ -107,7 +107,9 @@ uvx --from 'gradium[cli]' gradium stt audio.mp3
 ```
 
 Run `uvx gradium --help` for all the options. The API key is read from
-`GRADIUM_API_KEY`, or given with `--api-key`. A failure prints
+`GRADIUM_API_KEY`, or given with `--api-key`. Without a key, the command and
+`GradiumClient` use the short-lived access token in `GRADIUM_ACCESS_TOKEN`, if
+there is one. A failure prints
 `gradium: error: ...` and exits with status 1.
 
 ## Errors
@@ -162,6 +164,6 @@ make package      # build the sdist and the wheel, smoke test them
 make doc          # build the documentation in docs/_build/html
 ```
 
-`make integration` calls the real API: it needs `GRADIUM_API_KEY` in the
-environment and spends a few credits. Set `GRADIUM_BASE_URL` to test another
+`make integration` calls the real API: it needs `GRADIUM_API_KEY` (or
+`GRADIUM_ACCESS_TOKEN`, as in CI) in the environment and spends a few credits. Set `GRADIUM_BASE_URL` to test another
 deployment. `make package` leaves the distributions in `dist/`.

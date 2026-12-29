@@ -3,8 +3,9 @@ name: Checks
 # Formatting, type checking, unit tests, a packaging smoke test, and the
 # integration tests that call the live API.
 #
-# The integration job needs a repository secret named GRADIUM_API_KEY. It is
-# skipped on pull requests from forks, which have no access to secrets.
+# The integration job holds no API key: it exchanges its GitHub identity for a
+# short-lived Gradium access token. It is skipped on pull requests from forks,
+# which cannot get an identity token.
 
 on:
   pull_request:
@@ -93,8 +94,11 @@ jobs:
     if: >-
       github.event_name == 'push' ||
       github.event.pull_request.head.repo.full_name == github.repository
+    permissions:
+      contents: read
+      id-token: write # for the GitHub identity token
     # One run at a time: the tests create and delete resources of the
-    # organization the key belongs to.
+    # organization the service account belongs to.
     concurrency:
       group: integration
       cancel-in-progress: false
@@ -109,7 +113,39 @@ jobs:
       - name: Install dependencies
         run: uv sync --locked
 
+      # The organization trusts this repository's `main` branch and pull
+      # requests. The access token lives about 5 minutes, as GitHub's does:
+      # keep this step right before the tests.
+      - name: Get a Gradium access token
+        id: gradium
+        shell: bash # with pipefail
+        env:
+          # Not a secret.
+          PROVIDER_UID: 01a2c208-6f4d-7465-bcd6-43ff9fe776ad
+        run: |
+          identity_token="$(
+            curl -sS --fail-with-body --retry 3 \
+              -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+              "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https://api.gradium.ai" |
+              jq -er .value
+          )"
+          echo "::add-mask::$identity_token"
+          if ! answer="$(
+            curl -sS --fail-with-body --retry 3 \
+              https://api.gradium.ai/api/oauth/token \
+              -d grant_type=urn:ietf:params:oauth:grant-type:token-exchange \
+              -d subject_token_type=urn:ietf:params:oauth:token-type:jwt \
+              -d "provider_uid=$PROVIDER_UID" \
+              --data-urlencode "subject_token=$identity_token"
+          )"; then
+            echo "The token exchange failed: $answer" >&2
+            exit 1
+          fi
+          access_token="$(jq -er .access_token <<< "$answer")"
+          echo "::add-mask::$access_token"
+          echo "access_token=$access_token" >> "$GITHUB_OUTPUT"
+
       - name: Run integration tests
         env:
-          GRADIUM_API_KEY: ${{ secrets.GRADIUM_API_KEY }}
+          GRADIUM_ACCESS_TOKEN: ${{ steps.gradium.outputs.access_token }}
         run: uv run pytest -m integration

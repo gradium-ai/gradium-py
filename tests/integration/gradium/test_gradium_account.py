@@ -17,7 +17,7 @@ from integration.conftest import (
 
 from gradium import ApiError, GradiumClient, STTSetup, TTSSetup
 from gradium.schemas import PronunciationRuleCreate
-from gradium.types import ApiKey, AudioFormat, BaseUrl, Count, VoiceId
+from gradium.types import AudioFormat, BaseUrl, Count, VoiceId
 
 
 async def test_credits_and_usage(client: GradiumClient):
@@ -122,14 +122,16 @@ async def test_watermark_check_reads_the_recording(
     assert isinstance(verdict.generated_by_gradium, bool)
 
 
-async def _gradium(*args: str, api_key: ApiKey, base_url: BaseUrl) -> bytes:
+async def _gradium(
+    *args: str, credentials_env: dict[str, str], base_url: BaseUrl
+) -> bytes:
     """Run the installed `gradium` command and give its standard output."""
     process = await asyncio.create_subprocess_exec(
         str(pathlib.Path(sys.executable).parent / "gradium"),
         *args,
         "--gradium-base-url",
         base_url,
-        env={"GRADIUM_API_KEY": api_key, "PATH": ""},
+        env={**credentials_env, "PATH": ""},
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.PIPE,
     )
@@ -139,11 +141,11 @@ async def _gradium(*args: str, api_key: ApiKey, base_url: BaseUrl) -> bytes:
 
 
 async def test_command_line_round_trip(
-    api_key: ApiKey, base_url: BaseUrl, tmp_path: pathlib.Path
+    credentials_env: dict[str, str], base_url: BaseUrl, tmp_path: pathlib.Path
 ):
     # The CLI as a user runs it: `gradium tts` writes a file that
-    # `gradium stt` transcribes back, with the key taken from the
-    # environment.
+    # `gradium stt` transcribes back, with the credentials taken
+    # from the environment.
     recording = tmp_path / "sentence.wav"
 
     await _gradium(
@@ -153,7 +155,7 @@ async def test_command_line_round_trip(
         VOICE_ID,
         "-o",
         str(recording),
-        api_key=api_key,
+        credentials_env=credentials_env,
         base_url=base_url,
     )
     transcript = await _gradium(
@@ -161,7 +163,7 @@ async def test_command_line_round_trip(
         str(recording),
         "--language",
         "en",
-        api_key=api_key,
+        credentials_env=credentials_env,
         base_url=base_url,
     )
 

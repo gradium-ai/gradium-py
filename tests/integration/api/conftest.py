@@ -4,17 +4,17 @@ import pytest
 from integration.conftest import SENTENCE, VOICE_ID
 
 from gradium.api import GradiumApiClient, decode_audio, tts
-from gradium.api.types import ApiKey, AudioFormat, BaseUrl
+from gradium.api.types import AudioFormat, BaseUrl, HeaderName, HeaderValue
 
 _spoken: dict[str, bytes] = {}
 
 
 @pytest.fixture
 async def client(
-    api_key: ApiKey, base_url: BaseUrl
+    credentials: dict[HeaderName, HeaderValue], base_url: BaseUrl
 ) -> AsyncIterator[GradiumApiClient]:
     async with GradiumApiClient(
-        api_key=api_key, base_url=base_url
+        headers=credentials, base_url=base_url
     ) as api_client:
         yield api_client
 

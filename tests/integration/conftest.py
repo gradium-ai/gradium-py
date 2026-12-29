@@ -4,7 +4,8 @@ They are left out of a plain `pytest` run. Run them with:
 
     GRADIUM_API_KEY=gd_... uv run pytest -m integration
 
-`GRADIUM_BASE_URL` points them at another deployment. The tests spend a few
+An access token in `GRADIUM_ACCESS_TOKEN` works too: CI has no key, and gets
+one for its GitHub identity. `GRADIUM_BASE_URL` points them at another deployment. The tests spend a few
 credits: they synthesize and transcribe a couple of short sentences.
 """
 
@@ -13,7 +14,13 @@ import pathlib
 
 import pytest
 
-from gradium.types import ApiKey, BaseUrl, LanguageCode, VoiceId
+from gradium.types import (
+    BaseUrl,
+    HeaderName,
+    HeaderValue,
+    LanguageCode,
+    VoiceId,
+)
 
 INTEGRATION_DIR = pathlib.Path(__file__).parent
 
@@ -35,13 +42,26 @@ def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
 
 
 @pytest.fixture(scope="session")
-def api_key() -> ApiKey:
-    key = os.environ.get("GRADIUM_API_KEY")
-    if not key:
-        # Skipping would let a misconfigured CI job pass without testing
-        # anything.
-        pytest.fail("the integration tests need GRADIUM_API_KEY")
-    return ApiKey(key)
+def credentials_env() -> dict[str, str]:
+    """The variable to authenticate with, for `GradiumClient` and the CLI."""
+    for name in ("GRADIUM_API_KEY", "GRADIUM_ACCESS_TOKEN"):
+        if value := os.environ.get(name):
+            return {name: value}
+    # Skipping would let a misconfigured CI job pass without testing anything.
+    pytest.fail(
+        "the integration tests need GRADIUM_API_KEY or GRADIUM_ACCESS_TOKEN"
+    )
+
+
+@pytest.fixture(scope="session")
+def credentials(
+    credentials_env: dict[str, str],
+) -> dict[HeaderName, HeaderValue]:
+    """The same as a header, for `GradiumApiClient`, which reads no variable."""
+    if key := credentials_env.get("GRADIUM_API_KEY"):
+        return {HeaderName("x-api-key"): HeaderValue(key)}
+    token = credentials_env["GRADIUM_ACCESS_TOKEN"]
+    return {HeaderName("Authorization"): HeaderValue(f"Bearer {token}")}
 
 
 @pytest.fixture(scope="session")
