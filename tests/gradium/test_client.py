@@ -67,12 +67,41 @@ def test_api_key_comes_from_the_environment(monkeypatch: pytest.MonkeyPatch):
     assert client.api._headers["x-api-key"] == "gd_from_env"
 
 
+def test_access_token_comes_from_the_environment(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    # A workload that holds no key, such as a CI job, gets a short-lived
+    # access token and leaves it where the client and the CLI find it.
+    monkeypatch.delenv("GRADIUM_API_KEY", raising=False)
+    monkeypatch.setenv("GRADIUM_ACCESS_TOKEN", "token_from_env")
+
+    client = GradiumClient()
+
+    assert client.api._headers["authorization"] == "Bearer token_from_env"
+    assert "x-api-key" not in client.api._headers
+
+
+@pytest.mark.parametrize("given", [None, ApiKey("gd_given")])
+def test_api_key_wins_over_the_access_token(
+    monkeypatch: pytest.MonkeyPatch, given: ApiKey | None
+):
+    # One credential is sent, never two: the server would pick the key too.
+    monkeypatch.setenv("GRADIUM_API_KEY", "gd_from_env")
+    monkeypatch.setenv("GRADIUM_ACCESS_TOKEN", "token_from_env")
+
+    client = GradiumClient(api_key=given)
+
+    assert client.api._headers["x-api-key"] == (given or "gd_from_env")
+    assert "authorization" not in client.api._headers
+
+
 def test_missing_api_key_is_reported_at_construction(
     monkeypatch: pytest.MonkeyPatch,
 ):
     # Without a key every request would fail with a 401: the mistake is
     # named where it is made.
     monkeypatch.delenv("GRADIUM_API_KEY", raising=False)
+    monkeypatch.delenv("GRADIUM_ACCESS_TOKEN", raising=False)
 
     with pytest.raises(ValueError, match="GRADIUM_API_KEY"):
         GradiumClient()
@@ -82,9 +111,10 @@ async def test_self_hosted_deployment(
     api: FakeApi, monkeypatch: pytest.MonkeyPatch
 ):
     # A self-hosted model serves the socket at its own path and
-    # authenticates with its own header. The Gradium key that sits in the
-    # environment must not be sent to it: it is another party's server.
+    # authenticates with its own header. The Gradium credentials that sit in
+    # the environment must not be sent to it: it is another party's server.
     monkeypatch.setenv("GRADIUM_API_KEY", "gd_from_env")
+    monkeypatch.setenv("GRADIUM_ACCESS_TOKEN", "token_from_env")
     api.websocket("model", speech_script(ready=TTS_READY))
     client = GradiumClient(
         base_url=BaseUrl(api.base_url),

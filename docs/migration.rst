@@ -210,8 +210,8 @@ subclassing it and overriding ``headers``:
    )
 
 With an ``Authorization`` or ``x-api-key`` header in ``headers``, the client
-does not read ``GRADIUM_API_KEY``: a deployment that authenticates its own way
-is not sent the Gradium key.
+does not read ``GRADIUM_API_KEY`` or ``GRADIUM_ACCESS_TOKEN``: a deployment that authenticates its own way
+is not sent the Gradium credentials.
 
 One-shot HTTP TTS requests now go to ``speech/tts``, the documented path,
 instead of ``post/speech/tts``.

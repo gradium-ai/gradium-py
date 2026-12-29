@@ -1,11 +1,4 @@
 name: Checks
-
-# Formatting, type checking, unit tests, a packaging smoke test, and the
-# integration tests that call the live API.
-#
-# The integration job needs a repository secret named GRADIUM_API_KEY. It is
-# skipped on pull requests from forks, which have no access to secrets.
-
 on:
   pull_request:
   push:
@@ -93,8 +86,9 @@ jobs:
     if: >-
       github.event_name == 'push' ||
       github.event.pull_request.head.repo.full_name == github.repository
-    # One run at a time: the tests create and delete resources of the
-    # organization the key belongs to.
+    permissions:
+      contents: read
+      id-token: write # for the GitHub identity token
     concurrency:
       group: integration
       cancel-in-progress: false
@@ -109,7 +103,35 @@ jobs:
       - name: Install dependencies
         run: uv sync --locked
 
+      - name: Get a Gradium access token
+        id: gradium
+        shell: bash # with pipefail
+        env:
+          PROVIDER_UID: ${{ vars.GRADIUM_PROVIDER_UID }}
+        run: |
+          identity_token="$(
+            curl -sS --fail-with-body --retry 3 \
+              -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+              "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https://api.gradium.ai" |
+              jq -er .value
+          )"
+          echo "::add-mask::$identity_token"
+          if ! answer="$(
+            curl -sS --fail-with-body --retry 3 \
+              https://api.gradium.ai/api/oauth/token \
+              -d grant_type=urn:ietf:params:oauth:grant-type:token-exchange \
+              -d subject_token_type=urn:ietf:params:oauth:token-type:jwt \
+              -d "provider_uid=$PROVIDER_UID" \
+              --data-urlencode "subject_token=$identity_token"
+          )"; then
+            echo "The token exchange failed: $answer" >&2
+            exit 1
+          fi
+          access_token="$(jq -er .access_token <<< "$answer")"
+          echo "::add-mask::$access_token"
+          echo "access_token=$access_token" >> "$GITHUB_OUTPUT"
+
       - name: Run integration tests
         env:
-          GRADIUM_API_KEY: ${{ secrets.GRADIUM_API_KEY }}
+          GRADIUM_ACCESS_TOKEN: ${{ steps.gradium.outputs.access_token }}
         run: uv run pytest -m integration

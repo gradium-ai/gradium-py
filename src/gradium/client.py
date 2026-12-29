@@ -64,6 +64,7 @@ from .speech import (
 from .version import __version__
 
 API_KEY_ENV = "GRADIUM_API_KEY"
+ACCESS_TOKEN_ENV = "GRADIUM_ACCESS_TOKEN"
 SOURCE = ApiSource(f"python-client/{__version__}")
 
 CREDENTIAL_HEADERS = ("authorization", "x-api-key")
@@ -151,20 +152,22 @@ class GradiumClient:
             base_url: Base URL of the API. The scheme may be left out.
             api_key: API key. Read from the `GRADIUM_API_KEY` environment
                 variable when not given, unless `headers` already carries
-                credentials.
+                credentials. Without a key there either, the short-lived
+                access token in `GRADIUM_ACCESS_TOKEN` is used. It is read
+                once: create a new client when it expires.
             tts_route: Path of the text-to-speech WebSocket.
             stt_route: Path of the speech-to-text WebSocket.
             s2s_route: Path of the speech-to-speech WebSocket.
             headers: Additional headers for every request, e.g. the
                 `Authorization` header of a self-hosted deployment. With an
                 `Authorization` or `x-api-key` header the environment is not
-                searched for a key: a deployment that authenticates its own
-                way must not be sent the Gradium one.
+                searched for credentials: a deployment that authenticates its
+                own way must not be sent the Gradium ones.
             session: HTTP session to use. The client never closes it.
 
         Raises:
-            ValueError: If there is no API key and no `headers` to
-                authenticate with instead.
+            ValueError: If there is no API key, no access token and no
+                `headers` to authenticate with instead.
         """
         own_credentials = any(
             name.lower() in CREDENTIAL_HEADERS for name in headers or {}
@@ -172,10 +175,17 @@ class GradiumClient:
         if api_key is None and not own_credentials:
             if API_KEY_ENV in os.environ:
                 api_key = ApiKey(os.environ[API_KEY_ENV])
-        if api_key is None and not own_credentials:
-            raise ValueError(
-                f"missing API key: pass `api_key` or set {API_KEY_ENV}"
-            )
+            elif ACCESS_TOKEN_ENV in os.environ:
+                token = os.environ[ACCESS_TOKEN_ENV]
+                headers = {
+                    **(headers or {}),
+                    HeaderName("Authorization"): HeaderValue(f"Bearer {token}"),
+                }
+            else:
+                raise ValueError(
+                    f"missing API key: pass `api_key` or set {API_KEY_ENV} "
+                    f"(or {ACCESS_TOKEN_ENV})"
+                )
         self.api = GradiumApiClient(
             api_key=api_key,
             base_url=normalize_base_url(base_url),

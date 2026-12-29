@@ -17,7 +17,12 @@ import aiohttp
 
 from . import audio as audio_lib
 from .api import UNSET, GradiumApiError
-from .client import API_KEY_ENV, DEFAULT_BASE_URL, GradiumClient
+from .client import (
+    ACCESS_TOKEN_ENV,
+    API_KEY_ENV,
+    DEFAULT_BASE_URL,
+    GradiumClient,
+)
 from .errors import GradiumError
 from .speech import STTSetup, TTSSetup
 from .types import ApiKey, AudioFormat, BaseUrl, JsonEncoded, VoiceId
@@ -131,7 +136,9 @@ def build_parser() -> argparse.ArgumentParser:
         help="Gradium API base URL",
     )
     connection.add_argument(
-        "--api-key", help=f"API key (default: {API_KEY_ENV} env var)"
+        "--api-key",
+        help=f"API key (default: {API_KEY_ENV} env var, or the access token "
+        f"in {ACCESS_TOKEN_ENV})",
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
 

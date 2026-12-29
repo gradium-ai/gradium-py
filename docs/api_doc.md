@@ -78,6 +78,10 @@ Then create the client without passing the API key:
 client = GradiumClient()
 ```
 
+A workload that holds a short-lived access token instead of a key sets
+`GRADIUM_ACCESS_TOKEN`. An API key is used first if there is one. The client
+reads the token once, so create a new client when it expires.
+
 ### Sharing a Connection Pool
 
 Without further ceremony, every call opens its own HTTP session and closes it

@@ -94,5 +94,5 @@ addopts = [
 # A leaked connection or a never-awaited coroutine is a bug of the client.
 filterwarnings = ["error"]
 markers = [
-    "integration: calls the live Gradium API, needs GRADIUM_API_KEY",
+    "integration: calls the live Gradium API, needs GRADIUM_ACCESS_TOKEN",
 ]
