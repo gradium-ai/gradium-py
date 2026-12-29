@@ -12,7 +12,7 @@ import argparse
 import asyncio
 import os
 
-from gradium.api import GradiumApiClient, decode_audio, tts
+from gradium.api import ApiKeyAuth, GradiumApiClient, decode_audio, tts
 from gradium.api.types import (
     ApiKey,
     AudioFormat,
@@ -41,7 +41,7 @@ async def main() -> None:
 
     audio = bytearray()
     async with GradiumApiClient(
-        api_key=ApiKey(args.api_key), base_url=BaseUrl(args.url)
+        auth=ApiKeyAuth(ApiKey(args.api_key)), base_url=BaseUrl(args.url)
     ) as client:
         async with client.stream_text_to_speech() as stream:
             await stream.send(

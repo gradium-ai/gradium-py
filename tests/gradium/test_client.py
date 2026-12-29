@@ -5,10 +5,17 @@ import pathlib
 
 import pytest
 
-from gradium import ApiError, GradiumClient
+from gradium import (
+    AccessTokenAuth,
+    ApiError,
+    ApiKeyAuth,
+    GradiumClient,
+    HeaderAuth,
+)
 from gradium.client import normalize_base_url
 from gradium.schemas import GeneratedEmbedding
 from gradium.types import (
+    AccessToken,
     ApiKey,
     AudioFormat,
     BaseUrl,
@@ -58,51 +65,76 @@ def test_base_url_is_completed(given: str, expected: str):
     assert normalize_base_url(BaseUrl(given)) == expected
 
 
-def test_api_key_comes_from_the_environment(monkeypatch: pytest.MonkeyPatch):
-    # The documented way to configure the key, shared with the CLI.
-    monkeypatch.setenv("GRADIUM_API_KEY", "gd_from_env")
+async def sent_credentials(api: FakeApi, client: GradiumClient) -> dict:
+    """The credential headers of a request of `client`."""
+    api.reply("GET", "voices/", json=[VOICE])
+    await client.voice_list()
+    headers = api.requests[-1].headers
+    return {
+        name: headers[name]
+        for name in ("x-api-key", "authorization")
+        if name in headers
+    }
 
-    client = GradiumClient()
 
-    assert client.api._headers["x-api-key"] == "gd_from_env"
-
-
-def test_access_token_comes_from_the_environment(
-    monkeypatch: pytest.MonkeyPatch,
+@pytest.mark.parametrize(
+    ("env", "sent"),
+    [
+        ({"GRADIUM_API_KEY": "gd_env"}, {"x-api-key": "gd_env"}),
+        # A workload that holds no key, such as a CI job, may get a
+        # short-lived access token and leave it there.
+        ({"GRADIUM_ACCESS_TOKEN": "tok"}, {"authorization": "Bearer tok"}),
+        # One credential is sent, never two: the first found, in this order.
+        (
+            {
+                "GRADIUM_API_KEY": "gd_env",
+                "GRADIUM_ACCESS_TOKEN": "tok",
+                "GRADIUM_PROVIDER_UID": "p1",
+            },
+            {"x-api-key": "gd_env"},
+        ),
+        (
+            {"GRADIUM_ACCESS_TOKEN": "tok", "GRADIUM_PROVIDER_UID": "p1"},
+            {"authorization": "Bearer tok"},
+        ),
+    ],
+)
+async def test_credentials_come_from_the_environment(
+    api: FakeApi,
+    clean_env: pytest.MonkeyPatch,
+    env: dict[str, str],
+    sent: dict[str, str],
 ):
-    # A workload that holds no key, such as a CI job, gets a short-lived
-    # access token and leaves it where the client and the CLI find it.
-    monkeypatch.delenv("GRADIUM_API_KEY", raising=False)
-    monkeypatch.setenv("GRADIUM_ACCESS_TOKEN", "token_from_env")
+    # The documented way to configure the client, shared with the CLI.
+    for name, value in env.items():
+        clean_env.setenv(name, value)
 
-    client = GradiumClient()
+    client = GradiumClient(base_url=BaseUrl(api.base_url))
 
-    assert client.api._headers["authorization"] == "Bearer token_from_env"
-    assert "x-api-key" not in client.api._headers
+    assert await sent_credentials(api, client) == sent
 
 
-@pytest.mark.parametrize("given", [None, ApiKey("gd_given")])
-def test_api_key_wins_over_the_access_token(
-    monkeypatch: pytest.MonkeyPatch, given: ApiKey | None
+async def test_given_credentials_ignore_the_environment(
+    api: FakeApi, clean_env: pytest.MonkeyPatch
 ):
-    # One credential is sent, never two: the server would pick the key too.
-    monkeypatch.setenv("GRADIUM_API_KEY", "gd_from_env")
-    monkeypatch.setenv("GRADIUM_ACCESS_TOKEN", "token_from_env")
+    # What the code says wins over what the machine happens to have.
+    clean_env.setenv("GRADIUM_API_KEY", "gd_env")
 
-    client = GradiumClient(api_key=given)
+    client = GradiumClient(
+        base_url=BaseUrl(api.base_url),
+        auth=AccessTokenAuth(AccessToken("tok")),
+    )
 
-    assert client.api._headers["x-api-key"] == (given or "gd_from_env")
-    assert "authorization" not in client.api._headers
+    assert await sent_credentials(api, client) == {
+        "authorization": "Bearer tok"
+    }
 
 
-def test_missing_api_key_is_reported_at_construction(
-    monkeypatch: pytest.MonkeyPatch,
+def test_missing_credentials_are_reported_at_construction(
+    clean_env: pytest.MonkeyPatch,
 ):
-    # Without a key every request would fail with a 401: the mistake is
-    # named where it is made.
-    monkeypatch.delenv("GRADIUM_API_KEY", raising=False)
-    monkeypatch.delenv("GRADIUM_ACCESS_TOKEN", raising=False)
-
+    # Without credentials every request would fail with a 401: the mistake
+    # is named where it is made.
     with pytest.raises(ValueError, match="GRADIUM_API_KEY"):
         GradiumClient()
 
@@ -118,7 +150,9 @@ async def test_self_hosted_deployment(
     api.websocket("model", speech_script(ready=TTS_READY))
     client = GradiumClient(
         base_url=BaseUrl(api.base_url),
-        headers={HeaderName("Authorization"): HeaderValue("Api-Key secret")},
+        auth=HeaderAuth(
+            {HeaderName("Authorization"): HeaderValue("Api-Key secret")}
+        ),
         tts_route=UrlPath("model"),
     )
 
@@ -320,7 +354,7 @@ async def test_client_without_a_context_manager_leaves_nothing_open(
     api.websocket("speech/tts", speech_script(ready=TTS_READY))
     api.reply("GET", "voices/", json=[VOICE])
     client = GradiumClient(
-        api_key=ApiKey("gd_test_key"), base_url=BaseUrl(api.base_url)
+        auth=ApiKeyAuth(ApiKey("gd_test_key")), base_url=BaseUrl(api.base_url)
     )
 
     from gradium import TTSSetup

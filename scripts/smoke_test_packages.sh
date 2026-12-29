@@ -17,24 +17,24 @@ echo "--- as a command"
 env/bin/gradium --help > /dev/null
 env/bin/gradium tts --help > /dev/null
 env/bin/python -m gradium stt --help > /dev/null
-# Without a key the command must fail with a message, not a traceback.
-if output="$(env -u GRADIUM_API_KEY -u GRADIUM_ACCESS_TOKEN env/bin/gradium tts hello 2>&1)"; then
-    echo "gradium tts succeeded without an API key" >&2
+# Without credentials the command must fail with a message, not a traceback.
+if output="$(env -u GRADIUM_API_KEY -u GRADIUM_ACCESS_TOKEN -u GRADIUM_PROVIDER_UID env/bin/gradium tts hello 2>&1)"; then
+    echo "gradium tts succeeded without credentials" >&2
     exit 1
 fi
 case "$output" in
-    "gradium: error: missing API key"*) ;;
+    "gradium: error: no credentials"*) ;;
     *) echo "unexpected output: $output" >&2; exit 1 ;;
 esac
 
 echo "--- as a dependency"
 env/bin/python - <<'PY'
 import gradium
-from gradium import GradiumClient, TTSSetup
+from gradium import ApiKeyAuth, GradiumClient, TTSSetup
 from gradium.api import GradiumApiClient, tts
 from gradium.types import ApiKey, VoiceId
 
-client = GradiumClient(api_key=ApiKey("gd_not_a_key"))
+client = GradiumClient(auth=ApiKeyAuth(ApiKey("gd_not_a_key")))
 assert isinstance(client.api, GradiumApiClient)
 assert TTSSetup is tts.SetupRequest
 TTSSetup(voice_id=VoiceId("voice"))

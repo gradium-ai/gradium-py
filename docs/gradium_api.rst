@@ -27,12 +27,13 @@ Example
 
    import asyncio
 
-   from gradium.api import GradiumApiClient, decode_audio, tts
+   from gradium.api import ApiKeyAuth, GradiumApiClient, decode_audio, tts
    from gradium.api.types import ApiKey, AudioFormat, VoiceId
 
 
    async def main():
-       async with GradiumApiClient(api_key=ApiKey("gd_...")) as client:
+       auth = ApiKeyAuth(ApiKey("gd_..."))
+       async with GradiumApiClient(auth=auth) as client:
            credits = await client.get_credits()
            print(credits.remaining_credits)
 
@@ -64,6 +65,12 @@ Client
 .. autoclass:: gradium.api.GradiumApiClient
    :members:
    :special-members: __init__
+
+Credentials
+-----------
+
+.. automodule:: gradium.api.auth
+   :members: Auth, ApiKeyAuth, AccessTokenAuth, HeaderAuth
 
 Streams
 -------

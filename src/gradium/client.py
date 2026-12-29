@@ -12,6 +12,7 @@ from . import speech
 from ._exchange import Exchange
 from .api import (
     UNSET,
+    Auth,
     GradiumApiClient,
     Unset,
     s2s,
@@ -27,7 +28,6 @@ from .api.client import (
 )
 from .api.types import (
     Accent,
-    ApiKey,
     ApiSource,
     AudioFormat,
     BaseUrl,
@@ -47,6 +47,7 @@ from .api.types import (
     UrlPath,
     VoiceId,
 )
+from .auth import auth_from_env
 from .realtime import S2SRealtime, STTRealtime, TTSRealtime
 from .speech import (
     AudioStreamInput,
@@ -63,12 +64,7 @@ from .speech import (
 )
 from .version import __version__
 
-API_KEY_ENV = "GRADIUM_API_KEY"
-ACCESS_TOKEN_ENV = "GRADIUM_ACCESS_TOKEN"
 SOURCE = ApiSource(f"python-client/{__version__}")
-
-CREDENTIAL_HEADERS = ("authorization", "x-api-key")
-"""Headers that authenticate a request, in lower case."""
 
 
 def normalize_base_url(base_url: BaseUrl) -> BaseUrl:
@@ -122,7 +118,7 @@ class GradiumClient:
     connection, or as an async context manager to share one HTTP session
     between calls:
 
-        >>> client = GradiumClient(api_key=ApiKey("gd_..."))
+        >>> client = GradiumClient(auth=ApiKeyAuth(ApiKey("gd_...")))
         >>> result = await client.tts(
         ...     TTSSetup(voice_id=VoiceId("YTpq7expH9539ERJ")), "Hello!"
         ... )
@@ -139,8 +135,8 @@ class GradiumClient:
     def __init__(
         self,
         *,
+        auth: Auth | None = None,
         base_url: BaseUrl = DEFAULT_BASE_URL,
-        api_key: ApiKey | None = None,
         tts_route: UrlPath = SPEECH_TTS_PATH,
         stt_route: UrlPath = SPEECH_ASR_PATH,
         s2s_route: UrlPath = SPEECH_S2S_PATH,
@@ -149,45 +145,23 @@ class GradiumClient:
     ) -> None:
         """
         Args:
+            auth: The credentials: `ApiKeyAuth`, `AccessTokenAuth`,
+                `HeaderAuth` (e.g. for a self-hosted deployment) or
+                `WorkloadIdentity`. Found in the environment when not given:
+                see `gradium.auth.auth_from_env`.
             base_url: Base URL of the API. The scheme may be left out.
-            api_key: API key. Read from the `GRADIUM_API_KEY` environment
-                variable when not given, unless `headers` already carries
-                credentials. Without a key there either, the short-lived
-                access token in `GRADIUM_ACCESS_TOKEN` is used. It is read
-                once: create a new client when it expires.
             tts_route: Path of the text-to-speech WebSocket.
             stt_route: Path of the speech-to-text WebSocket.
             s2s_route: Path of the speech-to-speech WebSocket.
-            headers: Additional headers for every request, e.g. the
-                `Authorization` header of a self-hosted deployment. With an
-                `Authorization` or `x-api-key` header the environment is not
-                searched for credentials: a deployment that authenticates its
-                own way must not be sent the Gradium ones.
+            headers: Additional headers for every request, but credentials.
             session: HTTP session to use. The client never closes it.
 
         Raises:
-            ValueError: If there is no API key, no access token and no
-                `headers` to authenticate with instead.
+            ValueError: If there are no credentials, or if `headers` holds
+                some.
         """
-        own_credentials = any(
-            name.lower() in CREDENTIAL_HEADERS for name in headers or {}
-        )
-        if api_key is None and not own_credentials:
-            if API_KEY_ENV in os.environ:
-                api_key = ApiKey(os.environ[API_KEY_ENV])
-            elif ACCESS_TOKEN_ENV in os.environ:
-                token = os.environ[ACCESS_TOKEN_ENV]
-                headers = {
-                    **(headers or {}),
-                    HeaderName("Authorization"): HeaderValue(f"Bearer {token}"),
-                }
-            else:
-                raise ValueError(
-                    f"missing API key: pass `api_key` or set {API_KEY_ENV} "
-                    f"(or {ACCESS_TOKEN_ENV})"
-                )
         self.api = GradiumApiClient(
-            api_key=api_key,
+            auth=auth_from_env() if auth is None else auth,
             base_url=normalize_base_url(base_url),
             headers=headers,
             session=session,

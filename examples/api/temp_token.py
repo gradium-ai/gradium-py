@@ -12,7 +12,7 @@ import argparse
 import asyncio
 import os
 
-from gradium.api import GradiumApiClient, decode_audio, tts
+from gradium.api import ApiKeyAuth, GradiumApiClient, decode_audio, tts
 from gradium.api.types import ApiKey, AudioFormat, BaseUrl, VoiceId
 
 
@@ -36,7 +36,7 @@ async def main() -> None:
     args = parser.parse_args()
 
     async with GradiumApiClient(
-        api_key=ApiKey(args.api_key), base_url=BaseUrl(args.url)
+        auth=ApiKeyAuth(ApiKey(args.api_key)), base_url=BaseUrl(args.url)
     ) as backend:
         token = await backend.generate_temp_token()
     print(f"Token {token.token[:20]}... expires at {token.expires_at}")

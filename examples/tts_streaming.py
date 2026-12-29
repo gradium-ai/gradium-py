@@ -14,7 +14,7 @@ import asyncio
 import time
 from typing import Any
 
-from gradium import AudioChunk, GradiumClient, TTSSetup
+from gradium import ApiKeyAuth, AudioChunk, GradiumClient, TTSSetup
 from gradium.types import (
     ApiKey,
     AudioFormat,
@@ -129,7 +129,7 @@ async def main() -> None:
 
     async with GradiumClient(
         base_url=BaseUrl(args.url),
-        api_key=ApiKey(args.api_key) if args.api_key else None,
+        auth=ApiKeyAuth(ApiKey(args.api_key)) if args.api_key else None,
     ) as client:
         await asyncio.gather(
             *(limited(client, run) for run in range(args.num_runs))

@@ -13,7 +13,7 @@ import asyncio
 import json
 import os
 
-from gradium.api import GradiumApiClient, encode_audio, stt
+from gradium.api import ApiKeyAuth, GradiumApiClient, encode_audio, stt
 from gradium.api.types import (
     ApiKey,
     AudioFormat,
@@ -43,7 +43,7 @@ async def main() -> None:
         recording = f.read()
 
     async with GradiumApiClient(
-        api_key=ApiKey(args.api_key), base_url=BaseUrl(args.url)
+        auth=ApiKeyAuth(ApiKey(args.api_key)), base_url=BaseUrl(args.url)
     ) as client:
         async with client.stream_speech_to_text() as stream:
 

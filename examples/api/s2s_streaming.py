@@ -16,7 +16,13 @@ import json
 import os
 import wave
 
-from gradium.api import GradiumApiClient, decode_audio, encode_audio, s2s
+from gradium.api import (
+    ApiKeyAuth,
+    GradiumApiClient,
+    decode_audio,
+    encode_audio,
+    s2s,
+)
 from gradium.api.types import (
     ApiKey,
     AudioFormat,
@@ -58,7 +64,7 @@ async def main() -> None:
     output = bytearray()
     sample_rate = 0
     async with GradiumApiClient(
-        api_key=ApiKey(args.api_key), base_url=BaseUrl(args.url)
+        auth=ApiKeyAuth(ApiKey(args.api_key)), base_url=BaseUrl(args.url)
     ) as client:
         async with client.stream_speech_to_speech() as stream:
 

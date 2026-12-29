@@ -1,6 +1,23 @@
 Migrating from 0.6 to 0.7
 =========================
 
+.. note::
+
+   **Version 0.8: credentials take one argument.** ``GradiumClient`` and
+   ``GradiumApiClient`` no longer take ``api_key=``, and ``headers=`` refuses
+   ``Authorization`` and ``x-api-key``. Pass credentials as ``auth=``:
+
+   ==============================================  ========================================================
+   Before                                          After
+   ==============================================  ========================================================
+   ``api_key=ApiKey("gd_...")``                    ``auth=ApiKeyAuth(ApiKey("gd_..."))``
+   ``headers={"Authorization": "Bearer ..."}``     ``auth=AccessTokenAuth(AccessToken("..."))``
+   ``headers={"Authorization": "Api-Key ..."}``    ``auth=HeaderAuth({"Authorization": "Api-Key ..."})``
+   ==============================================  ========================================================
+
+   Without ``auth``, ``GradiumClient`` still reads ``GRADIUM_API_KEY``,
+   ``GRADIUM_ACCESS_TOKEN`` or ``GRADIUM_PROVIDER_UID``, in this order.
+
 Version 0.7 splits the library in two layers and replaces the dictionaries
 of 0.6 with dataclasses. Most code needs a mechanical change: build a setup
 instead of a dict, read attributes instead of keys. This page lists every
@@ -198,20 +215,19 @@ Errors
 Self-hosted deployments
 -----------------------
 
-Pass ``headers=`` and ``tts_route=`` to ``GradiumClient`` instead of
-subclassing it and overriding ``headers``:
+Pass ``auth=HeaderAuth(...)`` and ``tts_route=`` to ``GradiumClient``
+instead of subclassing it and overriding ``headers``:
 
 .. code-block:: python
 
    client = GradiumClient(
+       auth=HeaderAuth({HeaderName("Authorization"): HeaderValue("Bearer ...")}),
        base_url=BaseUrl("https://gradium.internal.example.com/api/"),
-       headers={HeaderName("Authorization"): HeaderValue("Bearer ...")},
        tts_route=UrlPath("v2/speech/tts"),
    )
 
-With an ``Authorization`` or ``x-api-key`` header in ``headers``, the client
-does not read ``GRADIUM_API_KEY`` or ``GRADIUM_ACCESS_TOKEN``: a deployment that authenticates its own way
-is not sent the Gradium credentials.
+Given ``auth``, the client does not read the environment: a deployment that
+authenticates its own way is not sent the Gradium credentials.
 
 One-shot HTTP TTS requests now go to ``speech/tts``, the documented path,
 instead of ``post/speech/tts``.

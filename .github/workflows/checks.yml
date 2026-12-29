@@ -103,35 +103,9 @@ jobs:
       - name: Install dependencies
         run: uv sync --locked
 
-      - name: Get a Gradium access token
-        id: gradium
-        shell: bash # with pipefail
-        env:
-          PROVIDER_UID: ${{ vars.GRADIUM_PROVIDER_UID }}
-        run: |
-          identity_token="$(
-            curl -sS --fail-with-body --retry 3 \
-              -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
-              "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https://api.gradium.ai" |
-              jq -er .value
-          )"
-          echo "::add-mask::$identity_token"
-          if ! answer="$(
-            curl -sS --fail-with-body --retry 3 \
-              https://api.gradium.ai/api/oauth/token \
-              -d grant_type=urn:ietf:params:oauth:grant-type:token-exchange \
-              -d subject_token_type=urn:ietf:params:oauth:token-type:jwt \
-              -d "provider_uid=$PROVIDER_UID" \
-              --data-urlencode "subject_token=$identity_token"
-          )"; then
-            echo "The token exchange failed: $answer" >&2
-            exit 1
-          fi
-          access_token="$(jq -er .access_token <<< "$answer")"
-          echo "::add-mask::$access_token"
-          echo "access_token=$access_token" >> "$GITHUB_OUTPUT"
-
       - name: Run integration tests
         env:
-          GRADIUM_ACCESS_TOKEN: ${{ steps.gradium.outputs.access_token }}
+          # The SDK exchanges the job's GitHub identity token itself, with
+          # the `id-token: write` permission above.
+          GRADIUM_PROVIDER_UID: ${{ vars.GRADIUM_PROVIDER_UID }}
         run: uv run pytest -m integration

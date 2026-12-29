@@ -29,12 +29,12 @@ WebSocket API one to one and that `GradiumClient` is built on, see
 import asyncio
 import pathlib
 
-from gradium import GradiumClient, TTSSetup
+from gradium import ApiKeyAuth, GradiumClient, TTSSetup
 from gradium.types import ApiKey, AudioFormat, VoiceId
 
 
 async def main():
-    client = GradiumClient(api_key=ApiKey("your-api-key"))
+    client = GradiumClient(auth=ApiKeyAuth(ApiKey("your-api-key")))
 
     result = await client.tts(
         TTSSetup(
@@ -55,13 +55,25 @@ Every snippet below runs inside an `async` function, like `main` above.
 
 ## Creating a Client
 
+The client takes its credentials as one `auth` argument:
+
+- `ApiKeyAuth`: an API key, sent as `x-api-key`.
+- `AccessTokenAuth`: a short-lived access token, sent as
+  `Authorization: Bearer` and never renewed.
+- `HeaderAuth`: headers of your choosing, for a self-hosted deployment.
+- `WorkloadIdentity`: access tokens got and renewed by workload identity
+  federation (see below).
+
+`headers` takes no credentials: an `Authorization` or `x-api-key` header
+there is refused.
+
 ### Using API Key Directly
 
 ```python
-from gradium import GradiumClient
+from gradium import ApiKeyAuth, GradiumClient
 from gradium.types import ApiKey
 
-client = GradiumClient(api_key=ApiKey("gd_your_api_key_here"))
+client = GradiumClient(auth=ApiKeyAuth(ApiKey("gd_your_api_key_here")))
 ```
 
 ### Using Environment Variable
@@ -72,7 +84,7 @@ Set the `GRADIUM_API_KEY` environment variable:
 export GRADIUM_API_KEY=gd_your_api_key_here
 ```
 
-Then create the client without passing the API key:
+Then create the client without `auth`:
 
 ```python
 client = GradiumClient()
@@ -81,6 +93,46 @@ client = GradiumClient()
 A workload that holds a short-lived access token instead of a key sets
 `GRADIUM_ACCESS_TOKEN`. An API key is used first if there is one. The client
 reads the token once, so create a new client when it expires.
+
+### Workload Identity Federation
+
+A workload that runs on a platform able to vouch for it (GitHub Actions,
+Kubernetes, a cloud provider) does not need a stored secret. It exchanges the
+identity token its platform issues for a Gradium access token, valid at most
+an hour, and renews it before it expires. Which workloads get in, and as which
+service account, is set up in the Gradium console as a provider and its rules.
+
+Configured by the environment, as for a Kubernetes projected service account
+token:
+
+```bash
+export GRADIUM_PROVIDER_UID=<uid of the provider>
+export GRADIUM_IDENTITY_TOKEN_FILE=/var/run/secrets/tokens/gradium
+```
+
+In a GitHub Actions job with the `id-token: write` permission,
+`GRADIUM_PROVIDER_UID` alone is enough: the identity token is asked of GitHub.
+An API key or an access token in the environment is used first.
+
+Or in code, with any source of identity tokens, sync or async:
+
+```python
+from gradium import GradiumClient, IdentityTokenFile, WorkloadIdentity
+from gradium.types import ProviderId
+
+identity = WorkloadIdentity(
+    ProviderId("<uid of the provider>"),
+    IdentityTokenFile("/var/run/secrets/tokens/gradium"),
+)
+client = GradiumClient(auth=identity)
+```
+
+The identity token must carry the audience the provider expects,
+`https://api.gradium.ai` unless it was set up otherwise:
+`GitHubActionsIdentityToken(audience=...)` asks for another one. A failed
+renewal keeps the current token while it is valid; once it has expired, the
+`ApiError` of the exchange (status 400 and `invalid_grant` when the identity
+token is refused) reaches the caller.
 
 ### Sharing a Connection Pool
 
@@ -97,19 +149,25 @@ async with GradiumClient() as client:
 ### Self-Hosted Deployments
 
 Point the client at your deployment with `base_url`. If it authenticates
-requests differently from the Gradium cloud, pass your own `headers` instead
-of an API key, and `tts_route`, `stt_route` or `s2s_route` if the WebSocket
-endpoints live at other paths:
+requests differently from the Gradium cloud, pass its headers as `HeaderAuth`,
+and `tts_route`, `stt_route` or `s2s_route` if the WebSocket endpoints live at
+other paths:
 
 ```python
+from gradium import HeaderAuth
 from gradium.types import BaseUrl, HeaderName, HeaderValue, UrlPath
 
 client = GradiumClient(
+    auth=HeaderAuth(
+        {HeaderName("Authorization"): HeaderValue("Bearer my-token")}
+    ),
     base_url=BaseUrl("https://gradium.internal.example.com/api/"),
-    headers={HeaderName("Authorization"): HeaderValue("Bearer my-token")},
     tts_route=UrlPath("v2/speech/tts"),
 )
 ```
+
+Given `auth`, the client does not look at the environment: the Gradium
+credentials it may hold are not sent to another party's server.
 
 ### Types
 

@@ -3,6 +3,7 @@
 import pytest
 
 from gradium.api import (
+    ApiKeyAuth,
     DecodeError,
     GradiumApiClient,
     decode_audio,
@@ -242,12 +243,31 @@ async def test_connection_with_a_temporary_token(api: FakeApi):
     assert "x-api-key" not in handshake.headers
 
 
+async def test_temporary_token_skips_client_auth(api: FakeApi):
+    # A temporary token authenticates the WebSocket on its own: the client's
+    # `auth` is not asked for headers alongside it.
+    api.websocket("speech/tts", speech_script(ready=TTS_READY))
+    client = GradiumApiClient(
+        auth=ApiKeyAuth(ApiKey("gd_test_key")), base_url=BaseUrl(api.base_url)
+    )
+
+    async with client.stream_text_to_speech(token=TempToken("tmp")) as stream:
+        await stream.send(tts.SetupRequest())
+        await stream.send(tts.EndOfStreamRequest())
+        async for _ in stream:
+            pass
+
+    (handshake,) = api.handshakes
+    assert handshake.query == {"token": "tmp"}
+    assert "x-api-key" not in handshake.headers
+
+
 async def test_websocket_is_authenticated_and_can_be_rerouted(api: FakeApi):
     # The API key goes in the handshake headers. A self-hosted deployment
     # serves the socket on another path, which the caller can name.
     api.websocket("custom/route", speech_script(ready=TTS_READY))
     client = GradiumApiClient(
-        api_key=ApiKey("gd_test_key"), base_url=BaseUrl(api.base_url)
+        auth=ApiKeyAuth(ApiKey("gd_test_key")), base_url=BaseUrl(api.base_url)
     )
 
     async with client.stream_text_to_speech(

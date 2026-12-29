@@ -3,20 +3,21 @@ from collections.abc import AsyncIterator
 import pytest
 from integration.conftest import SENTENCE, VOICE_ID
 
+from gradium import GradiumClient
 from gradium.api import GradiumApiClient, decode_audio, tts
-from gradium.api.types import AudioFormat, BaseUrl, HeaderName, HeaderValue
+from gradium.api.types import AudioFormat, BaseUrl
 
 _spoken: dict[str, bytes] = {}
 
 
 @pytest.fixture
 async def client(
-    credentials: dict[HeaderName, HeaderValue], base_url: BaseUrl
+    credentials_env: dict[str, str], base_url: BaseUrl
 ) -> AsyncIterator[GradiumApiClient]:
-    async with GradiumApiClient(
-        headers=credentials, base_url=base_url
-    ) as api_client:
-        yield api_client
+    """The API client under a `GradiumClient`, which resolves the
+    credentials of the environment the way applications get them."""
+    async with GradiumClient(base_url=base_url) as gradium:
+        yield gradium.api
 
 
 @pytest.fixture

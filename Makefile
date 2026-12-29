@@ -10,7 +10,8 @@ lint:
 test:
 	uv run pytest
 
-# Calls the live API: needs GRADIUM_ACCESS_TOKEN and spends a few credits.
+# Calls the live API: needs credentials in the environment (GRADIUM_API_KEY,
+# GRADIUM_ACCESS_TOKEN or GRADIUM_PROVIDER_UID) and spends a few credits.
 integration:
 	uv run pytest -m integration
 

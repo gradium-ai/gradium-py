@@ -23,6 +23,17 @@ ApiKey = NewType("ApiKey", str)
 TempToken = NewType("TempToken", str)
 """Short-lived single-use token, sent as the `?token=` query parameter."""
 
+AccessToken = NewType("AccessToken", str)
+"""Short-lived token of a service account, sent as `Authorization: Bearer`."""
+
+IdentityToken = NewType("IdentityToken", str)
+"""JWT a platform (GitHub Actions, Kubernetes, a cloud) issues to a workload,
+exchanged for an `AccessToken`."""
+
+ProviderId = NewType("ProviderId", str)
+"""UUID of a workload identity provider, i.e. a platform the organization
+trusts to vouch for its workloads."""
+
 BaseUrl = NewType("BaseUrl", str)
 """URL the endpoint paths are resolved against, e.g. `https://api.gradium.ai/api/`."""
 
