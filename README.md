@@ -164,6 +164,6 @@ make package      # build the sdist and the wheel, smoke test them
 make doc          # build the documentation in docs/_build/html
 ```
 
-`make integration` calls the real API: it needs `GRADIUM_API_KEY` (or
-`GRADIUM_ACCESS_TOKEN`, as in CI) in the environment and spends a few credits. Set `GRADIUM_BASE_URL` to test another
+`make integration` calls the real API: it needs `GRADIUM_ACCESS_TOKEN` in
+the environment and spends a few credits. Set `GRADIUM_BASE_URL` to test another
 deployment. `make package` leaves the distributions in `dist/`.
