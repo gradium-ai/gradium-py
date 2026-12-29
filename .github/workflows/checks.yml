@@ -3,7 +3,7 @@ name: Checks
 # Formatting, type checking, unit tests, a packaging smoke test, and the
 # integration tests that call the live API.
 #
-# The integration job holds no API key: it exchanges its GitHub identity for a
+# The integration job stores no secret: it exchanges its GitHub identity for a
 # short-lived Gradium access token, through the workload identity provider named
 # by the repository variable GRADIUM_PROVIDER_UID. It is skipped on pull requests
 # from forks, which cannot get an identity token.
