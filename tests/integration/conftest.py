@@ -5,8 +5,9 @@ They are left out of a plain `pytest` run. Run them with:
     GRADIUM_API_KEY=gd_... uv run pytest -m integration
 
 An access token in `GRADIUM_ACCESS_TOKEN` works too: CI has no key, and gets
-one for its GitHub identity. `GRADIUM_BASE_URL` points them at another deployment. The tests spend a few
-credits: they synthesize and transcribe a couple of short sentences.
+one for its GitHub identity. `GRADIUM_BASE_URL` points them at another
+deployment. The tests spend a few credits: they synthesize and transcribe a
+couple of short sentences.
 """
 
 import os
