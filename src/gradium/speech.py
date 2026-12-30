@@ -32,6 +32,7 @@ from .api.messages import (
     AudioRequest,
     AudioResponse,
     EndOfStreamRequest,
+    Notice,
     SpokenTextResponse,
     UnknownResponse,
 )
@@ -253,6 +254,11 @@ class TTSStream(_Stream):
         return self.ready.request_id
 
     @property
+    def notices(self) -> list[Notice]:
+        """What to know about the account or the session, e.g. low credits."""
+        return self.ready.notices
+
+    @property
     def output_format(self) -> AudioFormat | None:
         """The output format the setup asked for, None if it named none."""
         return _set_or_none(self._setup.output_format)
@@ -353,6 +359,11 @@ class STTStream(_Stream):
     def request_id(self) -> RequestId:
         """Id of the request, for logs and support."""
         return self.ready.request_id
+
+    @property
+    def notices(self) -> list[Notice]:
+        """What to know about the account or the session, e.g. low credits."""
+        return self.ready.notices
 
     @property
     def sample_rate(self) -> Hertz:
@@ -475,6 +486,11 @@ class S2SStream(_Stream):
     def request_id(self) -> RequestId:
         """Id of the request, for logs and support."""
         return self.ready.request_id
+
+    @property
+    def notices(self) -> list[Notice]:
+        """What to know about the account or the session, e.g. low credits."""
+        return self.ready.notices
 
     @property
     def output_format(self) -> AudioFormat | None:

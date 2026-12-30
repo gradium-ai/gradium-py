@@ -21,6 +21,7 @@ from .messages import (
     EndOfStreamResponse,
     ErrorResponse,
     LogResponse,
+    Notice,
     UnknownResponse,
     response_decoder,
 )
@@ -54,6 +55,7 @@ __all__ = [
     "FlushRequest",
     "FlushedResponse",
     "LogResponse",
+    "Notice",
     "ReadyResponse",
     "Request",
     "Response",
@@ -124,6 +126,8 @@ class ReadyResponse(_model.Response):
         frame_size: Size of a model frame, in samples.
         delay_in_frames: Delay of the model, in frames.
         residency: Data residency the session got.
+        notices: What to know about the account or the session, e.g. low
+            credits. Empty when there is nothing to report.
     """
 
     request_id: RequestId
@@ -134,6 +138,7 @@ class ReadyResponse(_model.Response):
     model_ext: ModelExt | None = None
     text_stream_names: list[StreamName] = field(default_factory=list)
     residency: Residency | None = None
+    notices: list[Notice] = field(default_factory=list)
     client_req_id: ClientReqId | None = None
     type: Literal["ready"] = "ready"
 

@@ -122,6 +122,9 @@ LogLevel = NewType("LogLevel", str)
 Residency = NewType("Residency", str)
 """Data residency a session got, e.g. `pinned; zone=eu`."""
 
+NoticeCode = NewType("NoticeCode", str)
+"""What a session notice is about, e.g. `low_credits`. New codes may come."""
+
 EmbeddingKind = NewType("EmbeddingKind", str)
 """How a voice candidate was made: `generate`, `edit_language` or `enhance`."""
 

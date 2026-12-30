@@ -21,6 +21,7 @@ from .messages import (
     EndOfStreamResponse,
     ErrorResponse,
     LogResponse,
+    Notice,
     SpokenTextResponse,
     UnknownResponse,
     response_decoder,
@@ -52,6 +53,7 @@ __all__ = [
     "ErrorResponse",
     "FlushedResponse",
     "LogResponse",
+    "Notice",
     "PostRequest",
     "ReadyResponse",
     "Request",
@@ -156,6 +158,8 @@ class ReadyResponse(_model.Response):
         sample_rate: Sample rate of the output audio.
         frame_size: Size of an output frame, in samples.
         residency: Data residency the session got.
+        notices: What to know about the account or the session, e.g. low
+            credits. Empty when there is nothing to report.
     """
 
     request_id: RequestId
@@ -166,6 +170,7 @@ class ReadyResponse(_model.Response):
     audio_stream_names: list[StreamName] = field(default_factory=list)
     text_stream_names: list[StreamName] = field(default_factory=list)
     residency: Residency | None = None
+    notices: list[Notice] = field(default_factory=list)
     client_req_id: ClientReqId | None = None
     type: Literal["ready"] = "ready"
 

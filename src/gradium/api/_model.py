@@ -148,10 +148,29 @@ def _decoder_for(hint: Any) -> Decoder:
     return _identity
 
 
+def _is_nullable(hint: Any) -> bool:
+    """Whether a field of type `hint` can hold None."""
+    if hint is Any or hint is None or hint is type(None):
+        return True
+    origin = typing.get_origin(hint)
+    if origin is typing.Union or origin is types.UnionType:
+        return any(_is_nullable(arg) for arg in typing.get_args(hint))
+    return False
+
+
+class _Field(typing.NamedTuple):
+    name: str
+    decoder: Decoder
+    required: bool
+    """The field has no default: the payload must have it."""
+    null_is_missing: bool
+    """The field has a default and cannot hold None: `null` takes the
+    default, as a missing key does."""
+
+
 @functools.cache
-def _plan(cls: type) -> tuple[tuple[tuple[str, Decoder, bool], ...], bool]:
-    """The fields of `cls` as (name, decoder, required), and whether it has
-    an `extra` field."""
+def _plan(cls: type) -> tuple[tuple[_Field, ...], bool]:
+    """The fields of `cls`, and whether it has an `extra` field."""
     hints = typing.get_type_hints(cls)
     fields = []
     has_extra = False
@@ -159,11 +178,19 @@ def _plan(cls: type) -> tuple[tuple[tuple[str, Decoder, bool], ...], bool]:
         if field.name == EXTRA_FIELD:
             has_extra = True
             continue
+        hint = hints[field.name]
         required = (
             field.default is dataclasses.MISSING
             and field.default_factory is dataclasses.MISSING
         )
-        fields.append((field.name, _decoder_for(hints[field.name]), required))
+        fields.append(
+            _Field(
+                name=field.name,
+                decoder=_decoder_for(hint),
+                required=required,
+                null_is_missing=not required and not _is_nullable(hint),
+            )
+        )
     return tuple(fields), has_extra
 
 
@@ -171,7 +198,8 @@ def decode(cls: type[T], payload: Any) -> T:
     """Build a response dataclass from a decoded JSON object.
 
     Keys without a field go to `extra`. A missing key takes the default of
-    its field.
+    its field, and so does `null` in a field that cannot hold None, e.g. a
+    list.
 
     Raises:
         DecodeError: If `payload` is not an object, or lacks a field that has
@@ -185,16 +213,21 @@ def decode(cls: type[T], payload: Any) -> T:
         )
     fields, has_extra = _plan(cls)
     kwargs: dict[str, Any] = {}
-    for name, decoder, required in fields:
-        if name in payload:
-            kwargs[name] = decoder(payload[name])
-        elif required:
+    known: set[str] = set()
+    for field in fields:
+        if field.name in payload:
+            known.add(field.name)
+            value = payload[field.name]
+            if value is None and field.null_is_missing:
+                continue
+            kwargs[field.name] = field.decoder(value)
+        elif field.required:
             raise DecodeError(
-                f"{cls.__name__} is missing the field `{name}`",
+                f"{cls.__name__} is missing the field `{field.name}`",
                 payload=payload,
             )
-    if has_extra and len(payload) > len(kwargs):
+    if has_extra and len(payload) > len(known):
         kwargs[EXTRA_FIELD] = {
-            key: value for key, value in payload.items() if key not in kwargs
+            key: value for key, value in payload.items() if key not in known
         }
     return cls(**kwargs)
