@@ -543,6 +543,14 @@ async def test_stt_iter_text_yields_pieces_before_their_end(
             np.array([0.0, 0.5, -0.5, 1.0, -1.0, 1.5], dtype=np.float32),
             [0, 16384, -16384, 32767, -32768, 32767],
         ),
+        (
+            np.array([0.5, 1.0, -1.0, 1.5], dtype=np.float16),
+            [16384, 32767, -32768, 32767],
+        ),
+        (
+            np.array([3e38, -3e38], dtype=np.float32),
+            [32767, -32768],
+        ),
         (np.array([0.25], dtype=np.float64), [8192]),
     ],
 )

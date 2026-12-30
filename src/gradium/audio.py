@@ -39,7 +39,13 @@ def pcm16_bytes(samples: npt.NDArray[Any]) -> bytes:
             f"audio array must have one dimension, got {samples.ndim}"
         )
     if np.issubdtype(samples.dtype, np.floating):
-        samples = np.clip(samples * 32768.0, -32768.0, 32767.0).astype("<i2")
+        # float16 rounds the positive limit up to 1.0, which would wrap
+        # to -32768. Clip before scaling so even large finite inputs saturate.
+        samples = samples.astype(
+            np.result_type(samples.dtype, np.float32), copy=False
+        )
+        samples = np.clip(samples, -1.0, 32767.0 / 32768.0)
+        samples = (samples * 32768.0).astype("<i2")
     elif samples.dtype != np.int16:
         raise TypeError(
             f"audio array must be int16 or floating point, got {samples.dtype}"
