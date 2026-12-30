@@ -2,11 +2,12 @@
 
 import pytest
 
-from gradium.api import DecodeError, decode, encode, schemas, stt, tts
+from gradium.api import DecodeError, decode, encode, s2s, schemas, stt, tts
 from gradium.api.types import (
     Credits,
     JsonEncoded,
     LanguageCode,
+    NoticeCode,
     TagCategory,
     TagValue,
     VoiceId,
@@ -173,3 +174,62 @@ def test_legacy_vad_message_is_a_step():
     assert isinstance(message, stt.StepResponse)
     assert message.type == "vad"
     assert message.vad[0].inactivity_prob == 0.7
+
+
+@pytest.mark.parametrize(
+    ("notices", "codes"),
+    [
+        ({}, []),
+        ({"notices": None}, []),
+        ({"notices": []}, []),
+        (
+            {"notices": [{"code": "low_credits", "message": "Top up."}]},
+            ["low_credits"],
+        ),
+        (
+            {"notices": [{"code": "new", "message": "Hi.", "url": "u"}]},
+            ["new"],
+        ),
+    ],
+)
+def test_every_ready_message_carries_its_notices(notices, codes):
+    # The server warns about the account, e.g. low credits, in the `ready`
+    # message of every speech endpoint. It leaves `notices` out when there
+    # is nothing to report, and adds codes over time: an old client must
+    # keep a code it does not know rather than fail the session.
+    payload = {
+        "type": "ready",
+        "request_id": "r",
+        "model_name": "default",
+        "sample_rate": 24000,
+        "frame_size": 1920,
+        **notices,
+    }
+
+    for module in (tts, stt, s2s):
+        ready = module.decode_response(payload)
+        assert isinstance(ready, module.ReadyResponse)
+        assert [notice.code for notice in ready.notices] == [
+            NoticeCode(code) for code in codes
+        ]
+
+
+def test_null_in_a_field_that_cannot_hold_none_takes_its_default():
+    # `null` and a missing key mean the same to the server: a list must
+    # stay a list, so that a client can iterate over it unchecked.
+    ready = tts.decode_response(
+        {
+            "type": "ready",
+            "request_id": "r",
+            "model_name": "default",
+            "sample_rate": 48000,
+            "frame_size": 3840,
+            "audio_stream_names": None,
+            "model_ext": None,
+        }
+    )
+
+    assert isinstance(ready, tts.ReadyResponse)
+    assert ready.audio_stream_names == []
+    assert ready.model_ext is None
+    assert ready.extra == {}

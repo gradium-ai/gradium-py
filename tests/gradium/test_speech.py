@@ -27,7 +27,13 @@ from gradium_testing.fake_api import (
     pcm_base64,
     speech_script,
 )
-from gradium_testing.messages import END_OF_STREAM, LOG, STT_READY, TTS_READY
+from gradium_testing.messages import (
+    END_OF_STREAM,
+    LOG,
+    LOW_CREDITS,
+    STT_READY,
+    TTS_READY,
+)
 
 SETUP = TTSSetup(voice_id=VoiceId("v1"), output_format=AudioFormat("pcm"))
 
@@ -663,3 +669,27 @@ def test_wav_audio_is_not_mistaken_for_samples():
 
     with pytest.raises(ValueError, match="not PCM"):
         result.pcm16()
+
+
+async def test_notices_are_logged_once_and_kept_on_the_stream(
+    api: FakeApi, client: GradiumClient, caplog: pytest.LogCaptureFixture
+):
+    # A low-credits warning comes on `ready` whatever the setup's
+    # `log_level`. An application that only reads audio must still learn of
+    # it, through logging, and one that cares can test its code.
+    caplog.set_level(logging.DEBUG, logger="gradium")
+    api.websocket(
+        "speech/tts",
+        speech_script(
+            _audio([1], 0.0), ready={**TTS_READY, "notices": [LOW_CREDITS]}
+        ),
+    )
+
+    stream = await client.tts_stream(SETUP, "Hello")
+    async for _ in stream.iter_events():
+        pass
+
+    assert [notice.code for notice in stream.notices] == ["low_credits"]
+    assert _logged(caplog) == [
+        (logging.INFO, f"server notice (low_credits): {LOW_CREDITS['message']}")
+    ]

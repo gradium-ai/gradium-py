@@ -18,7 +18,13 @@ from gradium import (
 from gradium.api import stt, tts
 from gradium.types import AudioFormat, ClientReqId, FlushId, Seconds, VoiceId
 from gradium_testing.fake_api import FakeApi, FakeSocket, pcm_base64
-from gradium_testing.messages import END_OF_STREAM, LOG, STT_READY, TTS_READY
+from gradium_testing.messages import (
+    END_OF_STREAM,
+    LOG,
+    LOW_CREDITS,
+    STT_READY,
+    TTS_READY,
+)
 
 STEP = {
     "type": "step",
@@ -128,6 +134,64 @@ async def test_each_log_message_is_delivered_once(
         assert [(r.levelno, r.getMessage()) for r in caplog.records] == [
             (logging.WARNING, f"server: {LOG['message']}")
         ], route
+
+
+async def test_notices_are_logged_once_per_ready_message(
+    api: FakeApi, client: GradiumClient, caplog: pytest.LogCaptureFixture
+):
+    # A notice must reach the application once per request, whether it waits
+    # for `ready` or reads it with `recv`, and on a multiplexed connection,
+    # where each request has its own `ready`.
+    caplog.set_level(logging.DEBUG, logger="gradium")
+    logged = (
+        logging.INFO,
+        f"server notice (low_credits): {LOW_CREDITS['message']}",
+    )
+
+    for route, connect, ready in _connections(client):
+        caplog.clear()
+        with_notice = {**ready, "notices": [LOW_CREDITS]}
+        api.websocket(route, _play(with_notice, END_OF_STREAM))
+
+        async with connect() as connection:
+            assert (await connection.wait_for_ready()).notices
+            assert isinstance(await connection.recv(), tts.EndOfStreamResponse)
+
+        assert [(r.levelno, r.getMessage()) for r in caplog.records] == [
+            logged
+        ], route
+
+    caplog.clear()
+
+    async def answer_each_setup(socket: FakeSocket) -> None:
+        while (message := await socket.receive()) is not None:
+            if message["type"] == "setup":
+                await socket.send(
+                    {
+                        **TTS_READY,
+                        "client_req_id": message["client_req_id"],
+                        "notices": [LOW_CREDITS],
+                    }
+                )
+
+    api.websocket("speech/tts", answer_each_setup)
+    async with client.tts_realtime(send_setup_on_start=False) as connection:
+        for name in ["a", "b"]:
+            await connection.send_setup(
+                TTSSetup(
+                    voice_id=VoiceId("v1"),
+                    close_ws_on_eos=False,
+                    client_req_id=ClientReqId(name),
+                )
+            )
+            ready = await connection.recv()
+            assert isinstance(ready, tts.ReadyResponse)
+            assert ready.client_req_id == name
+
+    assert [(r.levelno, r.getMessage()) for r in caplog.records] == [
+        logged,
+        logged,
+    ]
 
 
 async def test_server_error_is_raised(api: FakeApi, client: GradiumClient):

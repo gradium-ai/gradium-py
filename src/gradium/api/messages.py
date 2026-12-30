@@ -14,6 +14,7 @@ from .types import (
     ClientReqId,
     CloseCode,
     LogLevel,
+    NoticeCode,
     Seconds,
     StreamId,
 )
@@ -86,6 +87,21 @@ class LogResponse(Response):
     message: str
     client_req_id: ClientReqId | None = None
     type: Literal["log"] = "log"
+
+
+@dataclass(frozen=True, kw_only=True)
+class Notice(Response):
+    """Something to know about the account or the session, carried by the
+    `ready` message, e.g. that the organization is low on credits.
+
+    Attributes:
+        code: Stable identifier, the one to test in a program. Ignore the
+            codes you do not know: new ones may be added.
+        message: Text for people. It may be reworded at any time.
+    """
+
+    code: NoticeCode
+    message: str
 
 
 @dataclass(frozen=True, kw_only=True)

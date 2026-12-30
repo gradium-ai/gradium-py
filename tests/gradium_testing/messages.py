@@ -15,6 +15,11 @@ STT_READY = {
     "frame_size": 1920,
     "delay_in_frames": 10,
 }
+LOW_CREDITS = {
+    "code": "low_credits",
+    "message": "Top up to avoid interruptions.",
+}
+"""A notice, as the `notices` of a `ready` message carry it."""
 LOG = {
     "type": "log",
     "level": "warning",

@@ -7,9 +7,9 @@ that the server can answer while it is still being fed.
 import asyncio
 import contextlib
 import logging
-from collections.abc import AsyncGenerator, AsyncIterator
+from collections.abc import AsyncGenerator, AsyncIterator, Sequence
 from contextlib import AbstractAsyncContextManager
-from typing import Any, Generic, TypeVar
+from typing import Any, Generic, Protocol, TypeVar
 
 import aiohttp
 
@@ -18,6 +18,7 @@ from .api.messages import (
     EndOfStreamResponse,
     ErrorResponse,
     LogResponse,
+    Notice,
 )
 from .api.types import CloseCode
 from .errors import ConnectionClosedError, ProtocolError, ServerError
@@ -36,8 +37,16 @@ _LOG_LEVELS = {
 _CONNECTION_ERRORS = (aiohttp.ClientError, ConnectionError)
 """What sending raises when the connection is gone."""
 
+
+class _Ready(Protocol):
+    """The `ready` message of any speech endpoint."""
+
+    @property
+    def notices(self) -> Sequence[Notice]: ...
+
+
 ResponseT = TypeVar("ResponseT")
-ReadyT = TypeVar("ReadyT")
+ReadyT = TypeVar("ReadyT", bound=_Ready)
 
 
 def log_server_message(message: LogResponse) -> None:
@@ -48,6 +57,16 @@ def log_server_message(message: LogResponse) -> None:
     """
     level = _LOG_LEVELS.get(str(message.level).lower(), logging.WARNING)
     logger.log(level, "server: %s", message.message)
+
+
+def log_notices(ready: _Ready) -> None:
+    """Write the notices of a `ready` message to the `gradium` logger.
+
+    The server sends them, e.g. a low-credits warning, whatever the setup's
+    `log_level`.
+    """
+    for notice in ready.notices:
+        logger.info("server notice (%s): %s", notice.code, notice.message)
 
 
 def raise_server_error(message: ErrorResponse) -> None:
@@ -140,7 +159,7 @@ class Exchange(Generic[ResponseT]):
             return message
 
     async def ready(self, ready_type: type[ReadyT]) -> ReadyT:
-        """Wait for the answer to the setup.
+        """Wait for the answer to the setup, and log its notices.
 
         Raises:
             ProtocolError: If the server answers with anything else.
@@ -151,10 +170,11 @@ class Exchange(Generic[ResponseT]):
                 raise ProtocolError(
                     f"expected a `ready` message, got {message!r}"
                 )
-            return message
         except BaseException:
             await self.aclose()
             raise
+        log_notices(message)
+        return message
 
     async def messages(self) -> AsyncIterator[ResponseT]:
         """Yield the output of the request, up to its `end_of_stream`.

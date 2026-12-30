@@ -28,7 +28,7 @@ from contextlib import AbstractAsyncContextManager
 from typing import Any, Generic, TypeAlias, TypeVar
 
 from . import audio as audio_lib
-from ._exchange import log_server_message, raise_server_error
+from ._exchange import log_notices, log_server_message, raise_server_error
 from .api import (
     UNSET,
     Unset,
@@ -177,8 +177,11 @@ class _Realtime(Generic[SetupT, ReadyT, EventT]):
         message = await self._open_stream().receive()
         if isinstance(message, ErrorResponse):
             raise_server_error(message)
-        if isinstance(message, self._ready_type) and self._ready is None:
-            self._ready = message
+        if isinstance(message, self._ready_type):
+            # One per request on a multiplexed connection: each has notices.
+            log_notices(message)
+            if self._ready is None:
+                self._ready = message
         return message
 
     async def wait_for_ready(self) -> ReadyT:
@@ -212,7 +215,8 @@ class _Realtime(Generic[SetupT, ReadyT, EventT]):
         """Wait for the next message of the server.
 
         `log` messages are returned like the others, and are not written to
-        the logger.
+        the logger. The notices of a `ready` message are both returned with
+        it and written to the logger.
 
         Returns:
             The message, with its audio decoded, or None once the connection
